@@ -48,8 +48,8 @@ try:
 except Exception as e:
     fail(f"version check: {e}")
 
-# 3. All four skills exist with frontmatter name + description and Codex metadata
-for skill in ["fable-method", "fable-loop", "fable-judge", "fable-domain"]:
+# 3. All five skills exist with frontmatter name + description and Codex metadata
+for skill in ["fable-method", "fable-loop", "fable-judge", "fable-domain", "fable-orchestrate"]:
     path = os.path.join(ROOT, "skills", skill, "SKILL.md")
     try:
         with io.open(path, encoding="utf-8") as f:
