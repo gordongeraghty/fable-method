@@ -1,0 +1,30 @@
+{
+  "PreToolUse": [
+    {
+      "type": "command",
+      "command": "node ./hooks/pre_tool_guard.mjs",
+      "timeoutMs": 4000
+    }
+  ],
+  "PreInvocation": [
+    {
+      "type": "command",
+      "command": "node -e \"process.exit(0)\"",
+      "timeoutMs": 2000
+    }
+  ],
+  "PostInvocation": [
+    {
+      "type": "command",
+      "command": "node -e \"process.exit(0)\"",
+      "timeoutMs": 2000
+    }
+  ],
+  "Stop": [
+    {
+      "type": "command",
+      "command": "node ./hooks/stop_hygiene_gate.mjs",
+      "timeoutMs": 10000
+    }
+  ]
+}

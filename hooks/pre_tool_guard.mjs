@@ -1,0 +1,138 @@
+#!/usr/bin/env node
+/**
+ * Dual-IDE Cross-Platform Polyglot PreToolUse & Git Pre-Commit Guard (`pre_tool_guard.mjs`)
+ *
+ * Verified against Nov 2026 Antigravity (`agy` v1.5+ / IDE v2.1.1) & Claude Code (v2.1.323):
+ *   - Antigravity stdin uses camelCase (`toolCall.name`, `toolCall.args.TargetFile` / `CommandLine`)
+ *     and REQUIRES `exit 0` EVEN WHEN DENYING (`{"decision": "deny", "reason": "..."}`); non-zero
+ *     exit codes crash Antigravity's hook runner!
+ *   - Claude Code stdin uses snake_case (`hook_event_name`, `tool_name`, `tool_input.file_path` / `command`)
+ *     and accepts `exit 0` + `{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", ...}}`.
+ *   - Supports `--git-staged` mode (`exit 1` on violation) for `.git/hooks/pre-commit` to backstop
+ *     Antigravity GUI Bug #176814 (where GUI skips PreToolUse hooks).
+ */
+import { execSync } from "node:child_process";
+
+const PROTECTED_TARGETS = [
+  "spec_lock.json",
+  "catalog/typesetting/design_system.py",
+  "catalog/tests/test_print_gate.py",
+];
+
+function collectStrings(val, out = []) {
+  if (typeof val === "string") out.push(val);
+  else if (Array.isArray(val)) val.forEach((v) => collectStrings(v, out));
+  else if (val && typeof val === "object") Object.values(val).forEach((v) => collectStrings(v, out));
+  return out;
+}
+
+function checkGitStaged() {
+  if (process.env.SPEC_UNLOCK === "1") process.exit(0);
+  const staged = execSync("git diff --cached --name-only", { encoding: "utf8" })
+    .split(/\r?\n/)
+    .map((s) => s.trim().replace(/\\/g, "/"))
+    .filter(Boolean);
+  const hit = staged.find((f) => PROTECTED_TARGETS.some((p) => f.endsWith(p)));
+  if (hit) {
+    console.error(`BLOCKED (--git-staged): Protected spec/pre-press file staged (${hit}). Set SPEC_UNLOCK=1 to commit.`);
+    process.exit(1);
+  }
+  process.exit(0);
+}
+
+if (process.argv.includes("--git-staged")) {
+  checkGitStaged();
+}
+
+const chunks = [];
+for await (const chunk of process.stdin) {
+  chunks.push(chunk);
+}
+const raw = Buffer.concat(chunks).toString("utf8").trim();
+if (!raw) process.exit(0);
+
+let payload = {};
+try {
+  payload = JSON.parse(raw);
+} catch {
+  process.exit(0);
+}
+
+function isInsideStudySandbox(dirPath) {
+  return /(?:^|\/)studies\/[^/]+\/sandbox(?:\/|$)/i.test(String(dirPath || "").replace(/\\/g, "/"));
+}
+
+if ([payload.cwd, process.env.CLAUDE_PROJECT_DIR, process.cwd()].some(isInsideStudySandbox)) {
+  process.exit(0);
+}
+
+const isClaude = Boolean(process.env.CLAUDECODE || payload.hook_event_name);
+
+function emitAllow() {
+  if (!isClaude) {
+    process.stdout.write(JSON.stringify({ decision: "allow" }) + "\n");
+  }
+  process.exit(0);
+}
+
+function emitDeny(reason) {
+  if (isClaude) {
+    process.stdout.write(
+      JSON.stringify({
+        hookSpecificOutput: {
+          hookEventName: "PreToolUse",
+          permissionDecision: "deny",
+          permissionDecisionReason: reason,
+        },
+      }) + "\n",
+    );
+  } else {
+    process.stdout.write(JSON.stringify({ decision: "deny", reason }) + "\n");
+  }
+  // MUST exit 0 in both IDEs so Antigravity parses JSON deny without crashing!
+  process.exit(0);
+}
+
+const strings = collectStrings(payload);
+
+// 1. Block OLLAMA_KV_CACHE_TYPE=q4_0 (8.3% greedy code similarity collapse)
+if (strings.some((s) => /OLLAMA_KV_CACHE_TYPE\s*=\s*["']?q4_0\b/i.test(s))) {
+  emitDeny("BLOCKED: OLLAMA_KV_CACHE_TYPE=q4_0 collapses code accuracy to 8.3%. Use q8_0.");
+}
+
+// 2. Block destructive SQL & unauthorized truth_layer mutations
+if (process.env.SINGLE_WRITER_AUTHORIZED !== "1") {
+  const dropOrTruncate = /\b(?:DROP|TRUNCATE)\s+(?:TABLE|VIEW|INDEX|DATABASE)\b/i;
+  const unguardedDelete = /\bDELETE\s+FROM\s+[a-zA-Z0-9_."`]+\s*(?:;|$)/i;
+  const truthMutation = /\b(?:INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|ALTER\s+TABLE|REPLACE\s+INTO|ATTACH\s+|COPY\s+.*\s+TO)\b/i;
+  const touchesTruthDb = /(?:truth_layer[/\\].*\.(?:db|sqlite|sqlite3|duckdb)|(?:research_truth|graph_plane)\.(?:db|duckdb))/i;
+  const fullSerialized = JSON.stringify(payload);
+
+  for (const s of strings) {
+    if (dropOrTruncate.test(s) || (unguardedDelete.test(s) && !/\bWHERE\b/i.test(s))) {
+      emitDeny("BLOCKED by pre_tool_guard.mjs: Destructive SQL detected without SINGLE_WRITER_AUTHORIZED=1.");
+    }
+  }
+  if (touchesTruthDb.test(fullSerialized) && truthMutation.test(fullSerialized)) {
+    emitDeny("BLOCKED by pre_tool_guard.mjs: Direct SQL mutation of truth_layer DB forbidden. Use truth_layer/writer.py.");
+  }
+}
+
+// 3. Block unauthorized edits to spec_lock.json or pre-press protected paths (Antigravity + Claude Code)
+if (process.env.SPEC_UNLOCK !== "1") {
+  const agArgs = payload?.toolCall?.args || {};
+  const ccInput = payload?.tool_input || payload?.parameters || {};
+  const targetFile =
+    agArgs.TargetFile ||
+    agArgs.AbsolutePath ||
+    ccInput.TargetFile ||
+    ccInput.file_path ||
+    ccInput.path ||
+    "";
+  const norm = String(targetFile).replace(/\\/g, "/");
+  if (PROTECTED_TARGETS.some((p) => norm.endsWith(p))) {
+    emitDeny(`BLOCKED by pre_tool_guard.mjs: Protected spec/pre-press file (${norm}). Set SPEC_UNLOCK=1 to modify.`);
+  }
+}
+
+emitAllow();

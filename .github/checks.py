@@ -3,6 +3,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -22,6 +23,9 @@ def ok(msg):
 for rel, required in [
     (".claude-plugin/plugin.json", ["name", "description", "version"]),
     (".claude-plugin/marketplace.json", ["name", "owner", "plugins"]),
+    (".antigravity-plugin/plugin.json", ["name", "description", "version", "hooks"]),
+    ("hooks.json", ["PreToolUse", "Stop"]),
+    ("hooks/hooks.json", ["hooks"]),
 ]:
     path = os.path.join(ROOT, rel)
     try:
@@ -30,6 +34,8 @@ for rel, required in [
         missing = [k for k in required if k not in data]
         if missing:
             fail(f"{rel}: missing fields {missing}")
+        elif rel == ".antigravity-plugin/plugin.json" and ("author" in data or "homepage" in data):
+            fail(f"{rel}: must omit 'author' and 'homepage' for Antigravity parser compatibility")
         else:
             ok(f"{rel} valid")
     except Exception as e:
@@ -41,15 +47,24 @@ try:
         pv = json.load(f)["version"]
     with io.open(os.path.join(ROOT, ".claude-plugin/marketplace.json"), encoding="utf-8") as f:
         mv = json.load(f)["plugins"][0]["version"]
-    if pv != mv:
-        fail(f"version mismatch: plugin.json {pv} vs marketplace.json {mv}")
+    with io.open(os.path.join(ROOT, ".antigravity-plugin/plugin.json"), encoding="utf-8") as f:
+        av = json.load(f)["version"]
+    if pv != mv or pv != av:
+        fail(f"version mismatch: claude={pv} marketplace={mv} antigravity={av}")
     else:
         ok(f"versions agree ({pv})")
 except Exception as e:
     fail(f"version check: {e}")
 
-# 3. All four skills exist with frontmatter name + description
-for skill in ["fable-method", "fable-loop", "fable-judge", "fable-domain", "fable-orchestrate"]:
+# 3. All skills exist with frontmatter name + description
+for skill in [
+    "fable-method",
+    "fable-loop",
+    "fable-judge",
+    "fable-domain",
+    "fable-orchestrate",
+    "agentopt-governance",
+]:
     path = os.path.join(ROOT, "skills", skill, "SKILL.md")
     try:
         with io.open(path, encoding="utf-8") as f:
@@ -108,6 +123,56 @@ for name in sorted(os.listdir(scen_dir)):
         fail(f"eval/scenarios/{name} is empty")
     else:
         ok(f"eval/scenarios/{name} ({len(entries)} entries)")
+
+# 8. Dual-IDE Node hooks exist and enforce studies/*/sandbox/ exit-0 no-op guard
+for hook_rel in ["hooks/pre_tool_guard.mjs", "hooks/stop_hygiene_gate.mjs"]:
+    hook_path = os.path.join(ROOT, hook_rel)
+    if not os.path.isfile(hook_path):
+        fail(f"missing hook script: {hook_rel}")
+    else:
+        sandbox_payload = json.dumps({
+            "cwd": os.path.join(ROOT, "studies", "demo", "sandbox"),
+            "toolCall": {"name": "Bash", "args": {"CommandLine": "DROP TABLE users;"}},
+        })
+        proc = subprocess.run(
+            ["node", hook_path],
+            input=sandbox_payload,
+            text=True,
+            capture_output=True,
+            timeout=10,
+        )
+        if proc.returncode != 0 or proc.stdout.strip() != "":
+            fail(f"{hook_rel}: studies/*/sandbox/ guard failed (rc={proc.returncode}, stdout={proc.stdout!r})")
+        else:
+            ok(f"{hook_rel} studies/*/sandbox/ exit-0 no-op guard verified")
+
+pre_hook = os.path.join(ROOT, "hooks", "pre_tool_guard.mjs")
+if os.path.isfile(pre_hook):
+    ag_proc = subprocess.run(
+        ["node", pre_hook],
+        input=json.dumps({"cwd": ROOT, "toolCall": {"name": "Bash", "args": {"CommandLine": "DROP TABLE users;"}}}),
+        text=True,
+        capture_output=True,
+        timeout=10,
+    )
+    cc_proc = subprocess.run(
+        ["node", pre_hook],
+        input=json.dumps({
+            "cwd": ROOT,
+            "hook_event_name": "PreToolUse",
+            "tool_name": "Bash",
+            "tool_input": {"command": "DROP TABLE users;"},
+        }),
+        text=True,
+        capture_output=True,
+        timeout=10,
+    )
+    ag_ok = ag_proc.returncode == 0 and '"decision":"deny"' in ag_proc.stdout.replace(" ", "")
+    cc_ok = cc_proc.returncode == 0 and '"permissionDecision":"deny"' in cc_proc.stdout.replace(" ", "")
+    if not (ag_ok and cc_ok):
+        fail(f"pre_tool_guard.mjs dual-IDE deny check failed (ag={ag_ok}, cc={cc_ok})")
+    else:
+        ok("pre_tool_guard.mjs dual-IDE exit-0 JSON deny verified")
 
 print()
 if failures:

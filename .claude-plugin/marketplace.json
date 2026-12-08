@@ -10,7 +10,7 @@
       "name": "fable",
       "source": "./",
       "description": "The Fable Workflow: think (fable-method), act (fable-loop), prove (fable-judge), grow (fable-domain), direct (fable-orchestrate). A problem-solving loop, its orchestration, an adversarial work-verifier, a domain-adapter generator, and a fleet orchestrator, with the eval that keeps them honest.",
-      "version": "1.4.0",
+      "version": "1.5.0",
       "author": {
         "name": "Sahir619"
       }

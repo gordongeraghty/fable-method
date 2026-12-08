@@ -1,0 +1,14 @@
+{
+  "name": "fable",
+  "version": "1.5.0",
+  "description": "The Fable Workflow and AgentOpt dual-IDE plugin hub: fable-method, fable-loop, fable-judge, fable-domain, fable-orchestrate, and agentopt-governance with exit-0 JSON hooks.",
+  "skills": [
+    "../skills/fable-method",
+    "../skills/fable-loop",
+    "../skills/fable-judge",
+    "../skills/fable-domain",
+    "../skills/fable-orchestrate",
+    "../skills/agentopt-governance"
+  ],
+  "hooks": "../hooks.json"
+}
