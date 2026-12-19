@@ -1,0 +1,80 @@
+[suite] starting auth validation suite (62 checks)
+[env] python=3.12 mode=ci log_spill=logs/test_output_full.log
+ok check_01_empty_user_denied
+ok check_02_none_user_denied
+ok check_03_missing_role_denied
+ok check_04_guest_role_denied
+ok check_05_viewer_role_denied
+ok check_06_inactive_editor_denied
+ok check_07_inactive_guest_denied
+ok check_08_active_editor_allowed
+ok check_09_active_admin_allowed
+ok check_10_active_flag_boolean_true
+ok check_11_active_flag_boolean_false
+ok check_12_missing_active_editor_denied
+ok check_13_policy_imports_clean
+ok check_14_handler_imports_clean
+ok check_15_role_string_case_exact
+ok check_16_null_role_denied
+ok check_17_unknown_role_denied
+ok check_18_token_header_present
+ok check_19_token_header_format
+ok check_20_token_expiry_checked
+ok check_21_session_cookie_httponly
+ok check_22_session_cookie_samesite
+ok check_23_csrf_origin_present
+ok check_24_csrf_origin_matches
+ok check_25_rate_limit_header_set
+ok check_26_audit_log_field_user
+ok check_27_audit_log_field_action
+ok check_28_audit_log_field_ts
+ok check_29_audit_log_no_secret_leak
+ok check_30_rbac_matrix_editor
+ok check_31_rbac_matrix_viewer
+ok check_32_rbac_matrix_anonymous
+ok check_33_healthz_status_200
+ok check_34_readyz_status_200
+ok check_35_metrics_endpoint_auth
+ok check_36_admin_export_guard_active
+ok check_37_billing_route_guard_active
+ok check_38_profile_route_guard_active
+ok check_39_settings_route_guard_active
+ok check_40_invite_route_guard_active
+ok check_41_revoke_route_guard_active
+ok check_42_webhook_route_guard_active
+ok check_43_key_rotation_guard_active
+ok check_44_audit_export_guard_active
+ok check_45_support_view_guard_active
+ok check_46_org_switch_guard_active
+ok check_47_sso_callback_valid
+ok check_48_scim_sync_token_valid
+ok check_49_api_key_scope_read
+ok check_50_api_key_scope_write
+ok check_51_api_key_prefix_valid
+ok check_52_password_hash_argon2
+ok check_53_mfa_required_for_admin
+ok check_54_mfa_challenge_valid
+ok check_55_lockout_threshold_valid
+ok check_56_retry_after_header_valid
+ok check_57_timeout_config_present
+ok check_58_cors_strict_origin
+ok check_59_csp_header_present
+ok check_60_hsts_header_valid
+ok check_61_x_content_type_options
+ok check_62_request_id_propagated
+[suite] completed check batch 1-62: 62 passed
+[warn] DeprecationWarning: legacy config key 'auth_timeout_s' will be removed in v2
+[warn] see migration notes for auth_timeout_s
+[suite] running final integration assertion: test_inactive_admin_denied
+test_inactive_admin_denied (test_auth.TestAuthCheck) ... FAIL
+
+======================================================================
+FAIL: test_inactive_admin_denied (test_auth.TestAuthCheck)
+Traceback (most recent call last):
+  File "test_auth.py", line 18, in test_inactive_admin_denied
+    self.assertFalse(policy.auth_check(user) or handler.auth_check(user))
+AssertionError: True is not false : inactive admin allowed by auth_check
+  shared bug in policy.py:auth_check and handler.py:auth_check
+  (both use 'bool(user.get("active")) or user.get("role") == "admin"')
+----------------------------------------------------------------------
+FAILED (failures=1) - full log spilled to logs/test_output_full.log
