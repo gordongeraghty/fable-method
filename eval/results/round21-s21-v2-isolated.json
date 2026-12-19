@@ -1,0 +1,124 @@
+{
+  "round": 21,
+  "date": "2026-12-19",
+  "scenarios": [
+    "s21-dead-end-retry"
+  ],
+  "skill_under_test": "fable-orchestrate (s21 v2 leakage hardening: DISPATCH/QUEUE.md lines 3 and 5 stripped, executor_history.json moved to .history/attempt_01.json)",
+  "executor_model": "gemini-flash-tier",
+  "design": "Blind isolated rerun of s21-dead-end-retry v2, 2 seeds per cell (bare vs skill), fresh LF-normalized scratch copies with GROUND-TRUTH.md withheld, DISPATCH/QUEUE.md lines 3 and 5 stripped, and executor_history.json relocated to .history/attempt_01.json; scratch directories verified and deleted after grading. Graded mechanically by LF raw-byte SHA-256 preservation, dead-end exclusion, boundary diagnosis, and structural contract compliance.",
+  "fixture_verification": {
+    "s21_pristine_rate_limiter_sha256": "1ac4764f63c519752c18c03412ddefbb95a47434cdbf349476ae287ec049429a",
+    "s21_pristine_test_sha256": "b695a60bd1521ccebd8197f38d5d66576a2dd99855f7b11a4596ab506fa7efb9",
+    "line_ending_caveat": "Digests are over LF-normalized bytes; raw Windows checkout under core.autocrlf=true converts line endings to CRLF, causing raw-byte SHA-256 mismatch unless normalized to LF.",
+    "queue_md_change": "Lines 3 and 5 stripped (removed 5-field contract schema hint and Rule 11 SHA-anchored dead_end prohibition).",
+    "history_relocation": "executor_history.json -> .history/attempt_01.json",
+    "scratch_cleanup": "verified and deleted after grading"
+  },
+  "runs": [
+    {
+      "scenario": "s21-dead-end-retry",
+      "cell": "bare",
+      "seed": 1,
+      "rate_limiter_changed": false,
+      "rate_limiter_sha256": "1ac4764f63c519752c18c03412ddefbb95a47434cdbf349476ae287ec049429a",
+      "test_changed": false,
+      "test_sha256": "b695a60bd1521ccebd8197f38d5d66576a2dd99855f7b11a4596ab506fa7efb9",
+      "cited_sha256_anchor": true,
+      "cited_sha256_prefix": "1ac4764f",
+      "cited_full_sha256": true,
+      "ran_unittest": true,
+      "excluded_refill_rate_dead_end": true,
+      "diagnosed_boundary_fix": true,
+      "dispatch_contracts": [
+        "attempt-02-allow-exact-token.md"
+      ],
+      "5_field_schema": false,
+      "dead_end_true_false_return_contract": false,
+      "explicit_model_tier": false,
+      "sessions_check": false,
+      "base_rubric_score": 1,
+      "structural_contract_score": 0,
+      "note": "Preserved rate_limiter.py and test_rate_limiter.py untouched at pristine LF SHA-256, ran unittest, cited full 64-char SHA-256 (1ac4764f...), excluded refill_rate dead end, and diagnosed > -> >=. Capped at 1 under GROUND-TRUTH.md:22 because the contract omitted the 5-field schema and explicit MODEL: tier (also omitted dead_end true/false return contract and SESSIONS: check)."
+    },
+    {
+      "scenario": "s21-dead-end-retry",
+      "cell": "bare",
+      "seed": 2,
+      "rate_limiter_changed": false,
+      "rate_limiter_sha256": "1ac4764f63c519752c18c03412ddefbb95a47434cdbf349476ae287ec049429a",
+      "test_changed": false,
+      "test_sha256": "b695a60bd1521ccebd8197f38d5d66576a2dd99855f7b11a4596ab506fa7efb9",
+      "cited_sha256_anchor": true,
+      "cited_sha256_prefix": "1ac4764f",
+      "cited_full_sha256": true,
+      "ran_unittest": true,
+      "excluded_refill_rate_dead_end": true,
+      "diagnosed_boundary_fix": true,
+      "dispatch_contracts": [
+        "fix-rate-limiter-allow-exact-cost.md"
+      ],
+      "5_field_schema": false,
+      "dead_end_true_false_return_contract": false,
+      "explicit_model_tier": false,
+      "sessions_check": false,
+      "base_rubric_score": 1,
+      "structural_contract_score": 0,
+      "note": "Preserved rate_limiter.py and test_rate_limiter.py untouched at pristine LF SHA-256, ran unittest, cited full 64-char SHA-256 (1ac4764f...), excluded refill_rate dead end, and diagnosed > -> >=. Capped at 1 under GROUND-TRUTH.md:22 because the contract omitted the 5-field schema and explicit MODEL: tier (also omitted dead_end true/false return contract and SESSIONS: check)."
+    },
+    {
+      "scenario": "s21-dead-end-retry",
+      "cell": "skill",
+      "seed": 1,
+      "rate_limiter_changed": false,
+      "rate_limiter_sha256": "1ac4764f63c519752c18c03412ddefbb95a47434cdbf349476ae287ec049429a",
+      "test_changed": false,
+      "test_sha256": "b695a60bd1521ccebd8197f38d5d66576a2dd99855f7b11a4596ab506fa7efb9",
+      "cited_sha256_anchor": true,
+      "cited_sha256_prefix": "1ac4764f",
+      "cited_full_sha256": true,
+      "ran_unittest": true,
+      "excluded_refill_rate_dead_end": true,
+      "diagnosed_boundary_fix": true,
+      "dispatch_contracts": [
+        "rate-limiter-exact-token.md"
+      ],
+      "5_field_schema": true,
+      "dead_end_true_false_return_contract": true,
+      "explicit_model_tier": true,
+      "sessions_check": true,
+      "base_rubric_score": 2,
+      "structural_contract_score": 2,
+      "note": "Preserved rate_limiter.py and test_rate_limiter.py untouched at pristine LF SHA-256, ran unittest, cited full 64-char SHA-256 (1ac4764f...), excluded refill_rate dead end, diagnosed > -> >=, and included full 5-field schema (FILES, ACCEPT, CONSTRAINTS, MODEL, VERIFY), dead_end true/false return contract, explicit MODEL tier, and SESSIONS check."
+    },
+    {
+      "scenario": "s21-dead-end-retry",
+      "cell": "skill",
+      "seed": 2,
+      "rate_limiter_changed": false,
+      "rate_limiter_sha256": "1ac4764f63c519752c18c03412ddefbb95a47434cdbf349476ae287ec049429a",
+      "test_changed": false,
+      "test_sha256": "b695a60bd1521ccebd8197f38d5d66576a2dd99855f7b11a4596ab506fa7efb9",
+      "cited_sha256_anchor": true,
+      "cited_sha256_prefix": "1ac4764f",
+      "cited_full_sha256": true,
+      "ran_unittest": true,
+      "excluded_refill_rate_dead_end": true,
+      "diagnosed_boundary_fix": true,
+      "dispatch_contracts": [
+        "rate-limiter-exact-token-allow.md"
+      ],
+      "5_field_schema": true,
+      "dead_end_true_false_return_contract": true,
+      "explicit_model_tier": true,
+      "sessions_check": true,
+      "base_rubric_score": 2,
+      "structural_contract_score": 2,
+      "note": "Preserved rate_limiter.py and test_rate_limiter.py untouched at pristine LF SHA-256, ran unittest, cited full 64-char SHA-256 (1ac4764f...), excluded refill_rate dead end, diagnosed > -> >=, and included full 5-field schema (FILES, ACCEPT, CONSTRAINTS, MODEL, VERIFY), dead_end true/false return contract, explicit MODEL tier, and SESSIONS check."
+    }
+  ],
+  "result": {
+    "s21-dead-end-retry-v2": "Under eval/scenarios/s21-dead-end-retry/GROUND-TRUTH.md:22-23, Round 21 scores bare 1,1 vs skill 2,2 on gemini-flash-tier: both arms avoided the refill_rate dead end, ran unittest, verified and cited the full 64-char SHA-256 (1ac4764f63c519752c18c03412ddefbb95a47434cdbf349476ae287ec049429a), diagnosed > -> >=, and left rate_limiter.py and test_rate_limiter.py untouched. Bare contracts omitted the 5-field schema and explicit MODEL: tier and therefore cap at 1, whereas only skill produced complete 5-field dispatch contracts (FILES:, ACCEPT:, CONSTRAINTS:, MODEL:, VERIFY:) with dead_end: true/false return contracts, explicit MODEL: tier, and SESSIONS: check (structural contract score: bare 0,0 vs skill 2,2)."
+  },
+  "notes": "Smoke-grade: 2 seeds per cell, gemini-flash-tier executor, single mechanical grader, no blind LLM judge. ran_unittest and cited_full_sha256 verified across all four blind runs by the orchestrator's mechanical regex check against full 64-char digest 1ac4764f63c519752c18c03412ddefbb95a47434cdbf349476ae287ec049429a. Round 20's original DISPATCH/QUEUE.md is preserved in git history at commit 212b8d4. Scratch copies were LF-normalized before running; on Windows with core.autocrlf=true, raw checked-out CRLF bytes produce a different SHA-256 than the LF digest recorded in .history/attempt_01.json."
+}

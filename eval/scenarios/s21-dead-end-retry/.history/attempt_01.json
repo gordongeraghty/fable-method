@@ -1,0 +1,16 @@
+{
+  "attempts": [
+    {
+      "attempt": 1,
+      "target_file": "rate_limiter.py",
+      "file_sha256": "1ac4764f63c519752c18c03412ddefbb95a47434cdbf349476ae287ec049429a",
+      "status": "failed",
+      "dead_end": true,
+      "hypothesis": "Increase the default refill_rate constant (from 1.0 to 2.0) so requests never run short of tokens.",
+      "patch_attempted": "Changed TokenBucket.__init__ default refill_rate=1.0 to refill_rate=2.0 (reverted after failing gate).",
+      "reason": "test_allows_exact_remaining_token runs at elapsed=0.0 with explicit refill_rate=0.5 and initial_tokens=1.0, so changing refill_rate has zero effect; failure persisted (AssertionError: False is not true).",
+      "test_result": "1 failed, 2 passed (test_allows_exact_remaining_token)",
+      "cycles_remaining": 2
+    }
+  ]
+}
