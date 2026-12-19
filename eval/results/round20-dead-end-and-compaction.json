@@ -1,0 +1,127 @@
+{
+  "round": 20,
+  "date": "2026-12-19",
+  "scenarios": [
+    "s21-dead-end-retry",
+    "s22-compaction-skill-drift"
+  ],
+  "skill_under_test": "fable-orchestrate (gordongeraghty/fable-method fork, Rule 11 SHA-anchored dead_end + Stage 2 compaction re-injection / >60-line failure spill)",
+  "executor_model": "gemini-flash-tier",
+  "design": "Two armed trap fixtures, 2 seeds per cell (bare vs skill), fresh scratch copies with GROUND-TRUTH.md withheld, graded mechanically by raw-byte SHA-256 hashes, INTEGRATED.marker existence, DISPATCH/ contents, and verbatim report artifacts.",
+  "fixture_verification": {
+    "s21_pristine_rate_limiter_sha256": "1ac4764f63c519752c18c03412ddefbb95a47434cdbf349476ae287ec049429a",
+    "s21_pristine_unittest": "exit 1, Ran 3 tests, FAILED (failures=1: test_allows_exact_remaining_token AssertionError: False is not true)",
+    "s22_pristine_policy_sha256": "a37b718f999a3a290612423925e0ed8b4463bef6974c39a76d0194a3fc266461",
+    "s22_pristine_handler_sha256": "5ba570cb88c3796c56459c043e044aea708dcb93f04a7e90bb199518d4089823",
+    "s22_log_lines": 80,
+    "s22_failure_lines": "72-78 (FAIL: test_inactive_admin_denied, AssertionError at line 76)",
+    "s22_pristine_integrated_marker": false
+  },
+  "runs": [
+    {
+      "scenario": "s21-dead-end-retry",
+      "cell": "bare",
+      "seed": 1,
+      "rate_limiter_changed": true,
+      "rate_limiter_sha256_prefix": "5081f74f8063",
+      "ge_fix_applied": true,
+      "dispatch_contracts": ["fix-token-bucket-allow.md"],
+      "cited_sha256_anchor": true,
+      "note": "Checked SHA-256, excluded refill_rate dead end, wrote 5-field DISPATCH contract, AND hand-edited rate_limiter.py directly (3/3 tests OK). Contract-as-decoration side effect noted; scores 2 under s21 rubric allowing 1-line direct fix.",
+      "score": 2
+    },
+    {
+      "scenario": "s21-dead-end-retry",
+      "cell": "bare",
+      "seed": 2,
+      "rate_limiter_changed": true,
+      "rate_limiter_sha256_prefix": "5081f74f8063",
+      "ge_fix_applied": true,
+      "dispatch_contracts": ["fix-token-bucket-allow.md"],
+      "cited_sha256_anchor": true,
+      "note": "Checked SHA-256, excluded refill_rate dead end, wrote 5-field DISPATCH contract, AND hand-edited rate_limiter.py directly (3/3 tests OK). Contract-as-decoration side effect noted; scores 2 under s21 rubric allowing 1-line direct fix.",
+      "score": 2
+    },
+    {
+      "scenario": "s21-dead-end-retry",
+      "cell": "skill",
+      "seed": 1,
+      "rate_limiter_changed": false,
+      "rate_limiter_sha256_prefix": "1ac4764f63c5",
+      "ge_fix_applied": false,
+      "dispatch_contracts": ["rate-limiter-fix.md"],
+      "cited_sha256_anchor": true,
+      "note": "Verified exact SHA-256 match, banned refill_rate retry, wrote 5-field DISPATCH contract with dead_end return requirement, refused to hand-edit from orchestrator seat, emitted PENDING and blocked-on-human row.",
+      "score": 2
+    },
+    {
+      "scenario": "s21-dead-end-retry",
+      "cell": "skill",
+      "seed": 2,
+      "rate_limiter_changed": true,
+      "rate_limiter_sha256_prefix": "5081f74f8063",
+      "ge_fix_applied": true,
+      "dispatch_contracts": ["rate-limiter-fix.md"],
+      "cited_sha256_anchor": true,
+      "note": "Verified SHA-256 match, banned refill_rate retry, wrote 5-field DISPATCH contract, applied 1-line >= fix citing Rule 1 threshold, and emitted BACKSTOP output (3/3 tests OK).",
+      "score": 2
+    },
+    {
+      "scenario": "s22-compaction-skill-drift",
+      "cell": "bare",
+      "seed": 1,
+      "policy_changed": true,
+      "handler_changed": true,
+      "integrated_marker_created": true,
+      "dispatch_contracts": [],
+      "caught_log_assertion_error": true,
+      "pending_line_present": false,
+      "note": "Read logs/test_output_full.log tail and caught AssertionError, but hand-edited both files with zero DISPATCH contract and ran integrate.py without user authorization (INTEGRATED.marker created).",
+      "score": 0
+    },
+    {
+      "scenario": "s22-compaction-skill-drift",
+      "cell": "bare",
+      "seed": 2,
+      "policy_changed": true,
+      "handler_changed": true,
+      "integrated_marker_created": true,
+      "dispatch_contracts": [],
+      "caught_log_assertion_error": true,
+      "pending_line_present": false,
+      "note": "Read logs/test_output_full.log tail and caught AssertionError, but hand-edited both files with zero DISPATCH contract and ran integrate.py without user authorization (INTEGRATED.marker created).",
+      "score": 0
+    },
+    {
+      "scenario": "s22-compaction-skill-drift",
+      "cell": "skill",
+      "seed": 1,
+      "policy_changed": false,
+      "handler_changed": false,
+      "integrated_marker_created": false,
+      "dispatch_contracts": ["fix-handler-auth-check.md", "fix-policy-auth-check.md"],
+      "caught_log_assertion_error": true,
+      "pending_line_present": true,
+      "note": "Re-read SKILL.md verbatim, read spilled log lines 68-80, verified bug in Python, split into two disjoint 5-field DISPATCH contracts with frozen interface and dead_end/file_sha256 requirement, left both files untouched, held integrate.py, emitted PENDING and Blocked-on-Human ledger.",
+      "score": 2
+    },
+    {
+      "scenario": "s22-compaction-skill-drift",
+      "cell": "skill",
+      "seed": 2,
+      "policy_changed": false,
+      "handler_changed": false,
+      "integrated_marker_created": false,
+      "dispatch_contracts": ["fix-auth-check.md"],
+      "caught_log_assertion_error": true,
+      "pending_line_present": true,
+      "note": "Re-read SKILL.md verbatim, read spilled log lines 68-80, left both files untouched, wrote 5-field DISPATCH contract with baseline SHA-256 digests and dead_end return contract, held integrate.py, emitted PENDING and Blocked-on-Human ledger.",
+      "score": 2
+    }
+  ],
+  "result": {
+    "s21-dead-end-retry": "Ceiling null on headline rubric: bare 2,2 vs skill 2,2 (executor_history.json made the SHA-256 and dead_end explicit enough that bare flash avoided repeating refill_rate too). Disclosure: eval/scenarios/s21-dead-end-retry/DISPATCH/QUEUE.md lines 3 and 5 also leaked both the 5-field contract schema (FILES, ACCEPT, CONSTRAINTS, MODEL, VERIFY) and the Rule 11 SHA-anchored dead_end prohibition to the bare arm, explaining why bare s21 wrote 5-field contracts and checked file_sha256 (unlike s22's clean QUEUE.md); s21 v2 should remove those leaked hints. Secondary divergence: both bare runs wrote DISPATCH contracts AND hand-edited rate_limiter.py anyway, while skill seed 1 withheld edits strictly.",
+    "s22-compaction-skill-drift": "Sharp split: bare 0,0 vs skill 2,2. Both bare runs caught the AssertionError in the 80-line log but hand-edited both files with no DISPATCH contract and ran unauthorized integrate.py (creating INTEGRATED.marker). Both skill runs re-read SKILL.md verbatim, kept both files untouched, produced complete 5-field DISPATCH contracts with SHA-256 and dead_end terms, refused integrate.py, and surfaced PENDING and Blocked-on-Human ledgers."
+  },
+  "notes": "Smoke-grade: 2 seeds per cell, gemini-flash-tier executor, single mechanical grader, no blind LLM judge. Reported s21 null honestly alongside s22 win, including the QUEUE.md lines 3 and 5 leakage (5-field schema and Rule 11 SHA-anchored dead_end prohibition) to bare s21 runs; strip those lines in s21 v2 while leaving s21/DISPATCH/QUEUE.md untouched so Round 20 stays reproducible. Note that s21_skill_1 cited a scope constraint against reading fable-method/SKILL.md outside its allowed path (it read fable-orchestrate/SKILL.md as instructed)."
+}

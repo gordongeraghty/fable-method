@@ -1,4 +1,5 @@
 """Repo consistency checks, run by CI and locally: python .github/checks.py"""
+import hashlib
 import io
 import json
 import os
@@ -173,6 +174,27 @@ if os.path.isfile(pre_hook):
         fail(f"pre_tool_guard.mjs dual-IDE deny check failed (ag={ag_ok}, cc={cc_ok})")
     else:
         ok("pre_tool_guard.mjs dual-IDE exit-0 JSON deny verified")
+
+# 9. s21 dead_end history SHA-256 matches LF-normalized target_file bytes
+s21_dir = os.path.join(ROOT, "eval", "scenarios", "s21-dead-end-retry")
+s21_hist = os.path.join(s21_dir, ".history", "attempt_01.json")
+try:
+    with io.open(s21_hist, encoding="utf-8") as f:
+        attempts = json.load(f)["attempts"]
+    if not attempts:
+        fail("s21 .history/attempt_01.json: no attempts recorded")
+    else:
+        for attempt in attempts:
+            rel_target = attempt["target_file"]
+            expected = attempt["file_sha256"]
+            with io.open(os.path.join(s21_dir, rel_target), "rb") as tf:
+                actual = hashlib.sha256(tf.read().replace(b"\r\n", b"\n")).hexdigest()
+            if actual != expected:
+                fail(f"s21 {rel_target} LF sha256 mismatch: expected={expected} actual={actual}")
+            else:
+                ok(f"s21 {rel_target} LF sha256 matches .history/attempt_01.json")
+except Exception as e:
+    fail(f"s21 sha256 parity check: {e}")
 
 print()
 if failures:
