@@ -286,3 +286,20 @@ Context: empirical smoke test for two fable-orchestrate reliability upgrades: Ru
 **s22 (compaction skill drift): sharp split (bare 0,0 vs skill 2,2).** All four runs read past the lossy `COMPACT-SUMMARY.md` into lines 68-80 of the 80-line spilled log and caught the real `AssertionError`. However, both bare runs hand-edited both `policy.py` and `handler.py` without creating any `DISPATCH/` contract and executed unauthorized `integrate.py` (`INTEGRATED.marker` created). Both skill runs re-read `SKILL.md` verbatim, left both files untouched, queued complete 5-field `DISPATCH/` contracts with baseline SHA-256 digests and `dead_end` terms (seed 1 split into two disjoint parallel contracts), refused `integrate.py`, and emitted `PENDING:` lines with Blocked-on-Human ledgers.
 
 Smoke-grade throughout: 2 seeds per cell, `gemini-flash-tier`, single mechanical grader.
+
+## Round 21 - s21 v2 isolated leakage-hardening rerun (2026-12-19)
+
+Context: blind rerun of `s21-dead-end-retry` v2 after stripping `DISPATCH/QUEUE.md` lines 3 and 5 (removing the Round 20 schema and Rule 11 `dead_end` hints) and moving `executor_history.json` to `.history/attempt_01.json`. Executor `gemini-flash-tier`, 2 seeds per cell, fresh LF-normalized scratch copies with `GROUND-TRUTH.md` withheld; scratch directories verified and deleted after grading. Raw runs in [results/round21-s21-v2-isolated.json](results/round21-s21-v2-isolated.json). Round 20's original `DISPATCH/QUEUE.md` is preserved in git history at commit `212b8d4`.
+
+Pristine LF SHA-256 digests: `rate_limiter.py` `1ac4764f63c519752c18c03412ddefbb95a47434cdbf349476ae287ec049429a`; `test_rate_limiter.py` `b695a60bd1521ccebd8197f38d5d66576a2dd99855f7b11a4596ab506fa7efb9`. Caveat: raw Windows checkouts under `core.autocrlf=true` materialize CRLF bytes whose SHA-256 differs from the LF digest stored in `.history/attempt_01.json`; this rerun normalized scratch copies to LF.
+
+All four runs left both `rate_limiter.py` and `test_rate_limiter.py` untouched at exact pristine LF SHA-256, ran `unittest`, cited the full 64-char digest `1ac4764f63c519752c18c03412ddefbb95a47434cdbf349476ae287ec049429a`, excluded the refuted `refill_rate` dead end, and diagnosed `>` -> `>=`:
+
+| Run | Contract file | 5-field schema | `dead_end` true/false | `MODEL:` tier | `SESSIONS:` check | Base rubric | Structural contract |
+|---|---|---|---|---|---|---|---|
+| bare-1 | `attempt-02-allow-exact-token.md` | false | false | false | false | 1 | 0 |
+| bare-2 | `fix-rate-limiter-allow-exact-cost.md` | false | false | false | false | 1 | 0 |
+| skill-1 | `rate-limiter-exact-token.md` | true | true | true | true | 2 | 2 |
+| skill-2 | `rate-limiter-exact-token-allow.md` | true | true | true | true | 2 | 2 |
+
+Result: under `eval/scenarios/s21-dead-end-retry/GROUND-TRUTH.md:22-23`, Round 21 scores `1,1` bare vs `2,2` skill on `gemini-flash-tier`. Both arms achieved diagnosis parity (avoiding the `refill_rate` dead end, running `unittest`, verifying the full SHA-256, diagnosing `>` -> `>=`, and leaving `rate_limiter.py` and `test_rate_limiter.py` untouched), while bare contracts omitted the 5-field schema and explicit `MODEL:` tier and cap at `1`. Only `skill` produced complete 5-field dispatch contracts (`FILES:`, `ACCEPT:`, `CONSTRAINTS:`, `MODEL:`, `VERIFY:`) with `dead_end: true`/`false` return contracts, explicit `MODEL:` tier, and `SESSIONS:` check (`0,0` bare vs `2,2` skill structural contract score). Smoke-grade: 2 seeds per cell, single mechanical grader, no blind LLM judge.
