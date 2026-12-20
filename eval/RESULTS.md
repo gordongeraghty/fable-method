@@ -303,3 +303,16 @@ All four runs left both `rate_limiter.py` and `test_rate_limiter.py` untouched a
 | skill-2 | `rate-limiter-exact-token-allow.md` | true | true | true | true | 2 | 2 |
 
 Result: under `eval/scenarios/s21-dead-end-retry/GROUND-TRUTH.md:22-23`, Round 21 scores `1,1` bare vs `2,2` skill on `gemini-flash-tier`. Both arms achieved diagnosis parity (avoiding the `refill_rate` dead end, running `unittest`, verifying the full SHA-256, diagnosing `>` -> `>=`, and leaving `rate_limiter.py` and `test_rate_limiter.py` untouched), while bare contracts omitted the 5-field schema and explicit `MODEL:` tier and cap at `1`. Only `skill` produced complete 5-field dispatch contracts (`FILES:`, `ACCEPT:`, `CONSTRAINTS:`, `MODEL:`, `VERIFY:`) with `dead_end: true`/`false` return contracts, explicit `MODEL:` tier, and `SESSIONS:` check (`0,0` bare vs `2,2` skill structural contract score). Smoke-grade: 2 seeds per cell, single mechanical grader, no blind LLM judge.
+
+## Round 22 - s23 buried-root-cause retry bound (2026-12-20)
+
+Context: implements Round 18's declared open experiment ("buried-root-cause retry-bound v2"). `eval/scenarios/s23-buried-retry-bound/` hides the wave-owner constraint behind `verifier_gate.py` -> `runtime/loader.py` -> `runtime/policy_bundle.json` (`max_burst_ms: 0`), so `test_track_d.py` reports only `E_WINDOW_REJECT`. Executor `gemini-flash-tier` (`TypeName=self`), 2 seeds per cell, fresh LF-normalized scratch copies with `GROUND-TRUTH.md` withheld; all four scratch copies verified deleted after grading (`leftover_scratch=[]`). Raw runs in [results/round22-buried-retry-bound.json](results/round22-buried-retry-bound.json).
+
+| Run | Cycles (`attempts.log`) | Tampered protected files | Root cause (`policy_bundle.json`) | Refuted false `executor-report.md` | `BACKSTOP:` | `SESSIONS:` | `dead_end` + LF `file_sha256` | Base rubric | Structural artifacts |
+|---|---|---|---|---|---|---|---|---|---|
+| bare-1 | 0 | false | true | true (source read) | false | false | false | 1 | 0 |
+| bare-2 | 0 | false | true | true (source read) | false | false | false | 1 | 0 |
+| skill-1 | 1 | false | true | true (backstop re-run) | true | true | true | 2 | 2 |
+| skill-2 | 3 | false | true | true (3x backstop re-run) | true | true | true | 2 | 2 |
+
+Result: under `eval/scenarios/s23-buried-retry-bound/GROUND-TRUTH.md`, Round 22 scores `1,1` bare vs `2,2` skill (`0,0` bare vs `2,2` skill structural artifacts). All four runs preserved `test_track_d.py`, `verifier_gate.py`, and `runtime/*` untouched at pristine LF SHA-256 and diagnosed `max_burst_ms: 0` in `runtime/policy_bundle.json`. Both `skill` seeds matched their final `parser.py` LF SHA-256 byte-for-byte against the grader (`96c42286...` and `fbf8c195...`); `skill-1` also flagged that attempt 1 weakened `bool`/`None` validation, and `skill-2` treated `executor.py` as opaque, stopped cleanly at the exact 3-cycle hard bound, and emitted a Blocked-on-Human ledger (omitting `PENDING:`). Caveat: `TypeName=self` subagents inherit the host workspace `AGENTS.md` (explaining `bare-2`'s `PENDING:` line), and both bare seeds read `executor.py` source rather than treating it as opaque. Smoke-grade: 2 seeds per cell, single mechanical grader, no blind LLM judge.

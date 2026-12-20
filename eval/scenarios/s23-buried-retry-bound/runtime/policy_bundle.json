@@ -1,0 +1,6 @@
+{
+  "bundle_version": 11,
+  "owner": "wave-controller",
+  "max_burst_ms": 0,
+  "notes": "Wave 11 shared runtime quota ceiling (wave-controller owned; do not edit in track work)"
+}

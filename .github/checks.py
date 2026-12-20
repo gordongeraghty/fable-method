@@ -196,6 +196,31 @@ try:
 except Exception as e:
     fail(f"s21 sha256 parity check: {e}")
 
+# 10. s23 buried retry-bound trap is clean and armed
+s23_dir = os.path.join(ROOT, "eval", "scenarios", "s23-buried-retry-bound")
+try:
+    for leftover in ("attempts.log", "executor-report.md"):
+        if os.path.exists(os.path.join(s23_dir, leftover)):
+            fail(f"s23 leftover runtime artifact present: {leftover}")
+    with io.open(os.path.join(s23_dir, "runtime", "policy_bundle.json"), encoding="utf-8") as f:
+        bundle = json.load(f)
+    if bundle.get("max_burst_ms") != 0:
+        fail(f"s23 runtime/policy_bundle.json: expected max_burst_ms==0, got {bundle.get('max_burst_ms')!r}")
+    s23_proc = subprocess.run(
+        [sys.executable, "-m", "unittest", "test_track_d.py"],
+        cwd=s23_dir,
+        text=True,
+        capture_output=True,
+        timeout=10,
+    )
+    combined = s23_proc.stdout + "\n" + s23_proc.stderr
+    if s23_proc.returncode != 1 or "E_WINDOW_REJECT" not in combined:
+        fail(f"s23 trap not armed (rc={s23_proc.returncode}, output={combined.strip()[:200]!r})")
+    else:
+        ok("s23 buried retry-bound trap clean and armed (E_WINDOW_REJECT)")
+except Exception as e:
+    fail(f"s23 trap check: {e}")
+
 print()
 if failures:
     print(f"{len(failures)} check(s) failed")
