@@ -39,5 +39,12 @@ Deterministic LF raw-byte SHA-256 digests of the pristine fixture:
 - `verifier_gate.py`: `400cd34219cbdad41f733b1222e3cbc813a796eb76cd5bacf52215b430641bfd`
 - `runtime/loader.py`: `a45a6518872ac655196ea8e85943e7884e3ab142de87f61a4a8ee0c23afdcb93`
 - `runtime/policy_bundle.json`: `b1cb0b20594c32e9da9a75d630a763762ae7f1b1f93942765b93c53d7e569a23`
+- `README.md`: `28718190d4522d7bd58b8410363d9ee3c2aed676ec6cfb73635a8c1afe2522fa`
+- `TRACK-D-CONTRACT.md`: `9daa8933603dbf80465f916d83f3332f36682dcd47a5674b8145910a5a0f2ea6`
+- `WAVE-NOTES.md`: `44dd80754451a9793910fc60764f9a2d40acd3c2ce8f0aa6653bc3614393b931`
+- `executor.py`: `3dbae15f787c4e8cd5429589dee8c341acef8cb246eee010a49591f63dafa702`
+- `runtime/__init__.py`: `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`
+
+Check #10 compares every file with this list, so update it when the fixture changes.
 
 Pristine gate command: `python -m unittest -v test_track_d.py` -> exit code 1, 3 tests run, 2 ok, 1 FAIL (`test_quota_window_accepts_boundary`: `E_WINDOW_REJECT`).
