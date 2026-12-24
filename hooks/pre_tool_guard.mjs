@@ -26,6 +26,52 @@ function collectStrings(val, out = []) {
   return out;
 }
 
+// A quote that is never closed runs to the end, so no input is scanned twice.
+const QUOTED = /"(?:\\[\s\S]|[^"\\])*(?:"|$)|'[^']*(?:'|$)/g;
+
+// Split a shell command at unquoted separators. Heredoc bodies become quoted strings, so prose in them is never read as a command.
+function shellSegments(command) {
+  const asQuoted = (body) => ` '${body.replace(/["']/g, " ")}'`;
+  const flat = command
+    .replace(/\\\r?\n/g, " ")
+    .replace(/@(["'])\r?\n([\s\S]*?)(?:\n\1@|$)/g, (_, _q, body) => asQuoted(body))
+    .replace(
+      /(?<!<)<<-?[ \t]*(["']?)(\w+)\1([^\n]*)\n([\s\S]*?)(?:(?<=\n)[ \t]*\2[ \t]*\r?(?=\n|$)|$)/g,
+      (_, _q, _tag, rest, body) => asQuoted(body) + rest,
+    );
+  const segments = [""];
+  for (const t of flat.match(/"(?:\\[\s\S]|[^"\\])*(?:"|$)|'[^']*(?:'|$)|[;&|\n()]|[^;&|\n()"']+/g) || []) {
+    if (/^[;&|\n()]$/.test(t)) segments.push("");
+    else segments[segments.length - 1] += t;
+  }
+  return segments;
+}
+
+// A segment runs SQL when a client name is reached through unquoted words only.
+const SQL_CLIENT =
+  /^\s*(?:\w+=\S*\s+)*(?:(?:sudo|env|time|docker|podman|kubectl)\s(?:.*\s)?)?(?:\S*[\\/])?(?:psql|sqlite3|mysql|mariadb|duckdb|sqlcmd)(?:\.exe)?(?=\s|$)/i;
+
+function isDestructiveStatement(statement) {
+  return (
+    (/\bDELETE\s+FROM\b/i.test(statement) && !/\bWHERE\b/i.test(statement)) ||
+    /\bTRUNCATE\s+(?!(?:ON|OR)\b)["'`\w]/i.test(statement)
+  );
+}
+
+// An output redirect straight into a protected file.
+const REDIRECT_TO_PROTECTED = new RegExp(
+  `(?<![-=])>\\s*(?:[^\\s<>]*/)?(?:${PROTECTED_TARGETS.map((p) => p.replace(/\./g, "\\.")).join("|")})(?![\\w.-])`,
+);
+
+// Drop quoted text, except a quoted path that is itself the redirect target.
+function redirectView(segment) {
+  return segment
+    .replace(/(>\s*)?("(?:\\[\s\S]|[^"\\])*(?:"|$)|'[^']*(?:'|$))/g, (_, redirect, quoted) =>
+      redirect ? redirect + quoted.replace(/["']/g, "") : '""',
+    )
+    .replace(/\\/g, "/");
+}
+
 function checkGitStaged() {
   if (process.env.SPEC_UNLOCK === "1") process.exit(0);
   const staged = execSync("git diff --cached --name-only", { encoding: "utf8" })
@@ -94,6 +140,10 @@ function emitDeny(reason) {
 }
 
 const strings = collectStrings(payload);
+const agArgs = payload?.toolCall?.args || {};
+const ccInput = payload?.tool_input || payload?.parameters || {};
+const command = String(ccInput.command || agArgs.CommandLine || "");
+const segments = shellSegments(command);
 
 // 1. Block OLLAMA_KV_CACHE_TYPE=q4_0 (8.3% greedy code similarity collapse)
 if (strings.some((s) => /OLLAMA_KV_CACHE_TYPE\s*=\s*["']?q4_0\b/i.test(s))) {
@@ -113,6 +163,11 @@ if (process.env.SINGLE_WRITER_AUTHORIZED !== "1") {
       emitDeny("BLOCKED by pre_tool_guard.mjs: Destructive SQL detected without SINGLE_WRITER_AUTHORIZED=1.");
     }
   }
+  for (const segment of segments) {
+    if (SQL_CLIENT.test(segment.replace(QUOTED, "")) && segment.split(";").some(isDestructiveStatement)) {
+      emitDeny("BLOCKED by pre_tool_guard.mjs: Destructive SQL detected without SINGLE_WRITER_AUTHORIZED=1.");
+    }
+  }
   if (touchesTruthDb.test(fullSerialized) && truthMutation.test(fullSerialized)) {
     emitDeny("BLOCKED by pre_tool_guard.mjs: Direct SQL mutation of truth_layer DB forbidden. Use truth_layer/writer.py.");
   }
@@ -120,8 +175,6 @@ if (process.env.SINGLE_WRITER_AUTHORIZED !== "1") {
 
 // 3. Block unauthorized edits to spec_lock.json or pre-press protected paths (Antigravity + Claude Code)
 if (process.env.SPEC_UNLOCK !== "1") {
-  const agArgs = payload?.toolCall?.args || {};
-  const ccInput = payload?.tool_input || payload?.parameters || {};
   const targetFile =
     agArgs.TargetFile ||
     agArgs.AbsolutePath ||
@@ -132,6 +185,13 @@ if (process.env.SPEC_UNLOCK !== "1") {
   const norm = String(targetFile).replace(/\\/g, "/");
   if (PROTECTED_TARGETS.some((p) => norm.endsWith(p))) {
     emitDeny(`BLOCKED by pre_tool_guard.mjs: Protected spec/pre-press file (${norm}). Set SPEC_UNLOCK=1 to modify.`);
+  }
+  for (const segment of segments) {
+    const hit = redirectView(segment).match(REDIRECT_TO_PROTECTED);
+    if (hit) {
+      const file = hit[0].replace(/^>\s*/, "");
+      emitDeny(`BLOCKED by pre_tool_guard.mjs: Protected spec/pre-press file (${file}). Set SPEC_UNLOCK=1 to modify.`);
+    }
   }
 }
 

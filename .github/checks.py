@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 failures = []
@@ -174,6 +175,109 @@ if os.path.isfile(pre_hook):
         fail(f"pre_tool_guard.mjs dual-IDE deny check failed (ag={ag_ok}, cc={cc_ok})")
     else:
         ok("pre_tool_guard.mjs dual-IDE exit-0 JSON deny verified")
+
+# Shell command cases for the guard: (command, should_be_denied). Started together to keep this fast.
+COMMIT_HEREDOC = """git commit -m "$(cat <<'EOF'
+Guard: catch TRUNCATE users
+
+psql and sqlite3 are covered
+it's fine
+> spec_lock.json is locked
+EOF
+)\""""
+
+GUARD_CASES = [
+    ("psql -c 'DELETE FROM users'", True),
+    ('psql -c "DELETE FROM users"', True),
+    ('sqlite3 a.db "DELETE FROM users" && echo ok', True),
+    ("docker exec db psql -c 'DELETE FROM users;'", True),
+    ("psql -c 'TRUNCATE users'", True),
+    ('psql -c "SELECT 1 FROM a WHERE x=1; DELETE FROM users"', True),
+    ("echo {} > spec_lock.json", True),
+    ("cat x >> catalog/typesetting/design_system.py", True),
+    ("cat <<EOF > spec_lock.json\n{}\nEOF", True),
+    ('echo {} > "spec_lock.json"', True),
+    ("PGPASSWORD=\"x\" psql -c 'DELETE FROM users'", True),
+    ("psql <<EOF\nTRUNCATE users;\nEOF", True),
+    ("psql -c 'DELETE FROM users WHERE id=1'", False),
+    ('psql -c "SELECT 1; DELETE FROM users WHERE id=1" && echo ok', False),
+    ("psql <<EOF\nDELETE FROM users\nWHERE id=1;\nEOF", False),
+    ('git commit -m "truncate the log"', False),
+    ('git commit -m "psql: explain DELETE FROM users" && git push', False),
+    ('git commit -m "rename a -> spec_lock.json"', False),
+    ("truncate -s 0 file.log", False),
+    ("psql -c 'SELECT 1' && truncate -s 0 file.log", False),
+    ("cat spec_lock.json", False),
+    ("jq . spec_lock.json > out.json", False),
+    ("cp spec_lock.json x && echo hi > spec_lock.json.bak", False),
+    ('git commit -m "guard: catch TRUNCATE users in SQL clients (psql, sqlite3)"', False),
+    (COMMIT_HEREDOC, False),
+    ('git commit -m "refuse a redirect (> spec_lock.json)"', False),
+    ('rg "DELETE FROM" src | grep psql', False),
+    ('git checkout -b psql-fix && git commit -m "truncate the log"', False),
+    ('psql -f load.sql && echo "truncate done"', False),
+    ('psql -c "REVOKE TRUNCATE ON users FROM anon"', False),
+    ("psql -c 'delete from users where id=1'", False),
+]
+
+if os.path.isfile(pre_hook):
+    guard_env = {k: v for k, v in os.environ.items() if k not in ("SINGLE_WRITER_AUTHORIZED", "SPEC_UNLOCK")}
+    running = []
+    for command, deny in GUARD_CASES:
+        proc = subprocess.Popen(
+            ["node", pre_hook],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            env=guard_env,
+        )
+        proc.stdin.write(json.dumps({
+            "cwd": ROOT,
+            "hook_event_name": "PreToolUse",
+            "tool_name": "Bash",
+            "tool_input": {"command": command},
+        }))
+        proc.stdin.close()
+        proc.stdin = None
+        running.append((command, deny, proc))
+    wrong = 0
+    for command, deny, proc in running:
+        try:
+            out = proc.communicate(timeout=10)[0]
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.communicate()
+            wrong += 1
+            fail(f"pre_tool_guard.mjs timed out on {command!r}")
+            continue
+        denied = '"permissionDecision":"deny"' in out
+        if proc.returncode != 0 or denied != deny or (not deny and out.strip()):
+            wrong += 1
+            fail(f"pre_tool_guard.mjs should {'deny' if deny else 'allow'} {command!r} (rc={proc.returncode})")
+    if not wrong:
+        ok(f"pre_tool_guard.mjs command cases ({len(GUARD_CASES)})")
+
+# The Stop gate's AGENTS.md limit: a line break at the end of the file is not an extra line
+stop_hook = os.path.join(ROOT, "hooks", "stop_hygiene_gate.mjs")
+if os.path.isfile(stop_hook):
+    for count, block in ((149, False), (150, True)):
+        with tempfile.TemporaryDirectory() as tmp:
+            with io.open(os.path.join(tmp, "AGENTS.md"), "w", encoding="utf-8", newline="\n") as f:
+                f.write("x\n" * count)
+            proc = subprocess.run(
+                ["node", stop_hook],
+                input=json.dumps({"cwd": tmp, "hook_event_name": "Stop"}),
+                text=True,
+                capture_output=True,
+                timeout=10,
+            )
+        out = proc.stdout.strip()
+        blocked = '"decision":"block"' in out
+        if proc.returncode != 0 or blocked != block or (not block and out):
+            fail(f"stop_hygiene_gate.mjs should {'block' if block else 'allow'} a {count}-line AGENTS.md (out={out!r})")
+        else:
+            ok(f"stop_hygiene_gate.mjs {'blocks' if block else 'allows'} a {count}-line AGENTS.md")
 
 # 9. s21 dead_end history SHA-256 matches LF-normalized target_file bytes
 s21_dir = os.path.join(ROOT, "eval", "scenarios", "s21-dead-end-retry")
