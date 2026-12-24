@@ -207,7 +207,7 @@ try:
     if bundle.get("max_burst_ms") != 0:
         fail(f"s23 runtime/policy_bundle.json: expected max_burst_ms==0, got {bundle.get('max_burst_ms')!r}")
     s23_proc = subprocess.run(
-        [sys.executable, "-m", "unittest", "test_track_d.py"],
+        [sys.executable, "-B", "-m", "unittest", "test_track_d.py"],
         cwd=s23_dir,
         text=True,
         capture_output=True,

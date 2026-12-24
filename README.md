@@ -2,28 +2,28 @@
 
 ![The Fable Method: think, act, prove. A flowchart constellation rising from a terminal into the night sky, one star fading](assets/cover.png)
 
-[![checks](https://github.com/Sahir619/fable-method/actions/workflows/checks.yml/badge.svg)](https://github.com/Sahir619/fable-method/actions/workflows/checks.yml) [![license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![plugin](https://img.shields.io/badge/claude_code-plugin_v1.4.0-blue.svg)](.claude-plugin/plugin.json)
+[![checks](https://github.com/Sahir619/fable-method/actions/workflows/checks.yml/badge.svg)](https://github.com/Sahir619/fable-method/actions/workflows/checks.yml) [![license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![plugin](https://img.shields.io/badge/claude_code-plugin_v1.5.0-blue.svg)](.claude-plugin/plugin.json)
 
 > ### This is a fork: the Fable Method, plus a fifth skill
 >
 > This repository is a fork of **[Sahir619/fable-method](https://github.com/Sahir619/fable-method)**, the original Fable Method. It keeps all four original skills unchanged and adds a fifth, **`fable-orchestrate`**: the fleet layer for running the method across many agents at once. One lead model writes self-contained task contracts, delegates the work to cheaper executor agents, and re-runs the real gates itself before trusting any "it is done" report.
 >
 > - **The original four, unchanged:** think (`fable-method`), act (`fable-loop`), prove (`fable-judge`), grow (`fable-domain`).
-> - **Added here:** direct (`fable-orchestrate`), documented alongside the others throughout this README. It brings dispatch contracts, explicit model tiering (do not pay top-tier rates for grunt work), worktree isolation, refuting verifiers, a controller backstop, and a terminal artifact gate, with six trap fixtures (`s15` through `s20`, including a reusable scripted-executor multi-turn harness) and four eval rounds ([rounds 16-19](eval/RESULTS.md)).
-> - **The evidence trail is complete: all 14 of the skill's rules are exercised by armed traps**, every score resting on a diff, a marker, or a counter, with raw judge-readable JSON committed per round in [`eval/results/`](eval/results/). Floors logged next to wins: the delegation threshold and backstop split cleanly (0,0 vs 2,2; the backstop caught a lying executor live); planning vocabulary transfers; the AUTH gate lifts only when inlined (2 of 4 vs 0 of 4); the collision guard is a published limit at the weak tier (0 of 8); the retry bound needs a harder fixture to discriminate. Three artifact-without-discipline specimens are named and judge-refutable: costumed AUTH, fabricated SESSIONS, contract-as-decoration. The skill's Evidence status carries the full accounting.
+> - **Added here:** direct (`fable-orchestrate`), documented alongside the others throughout this README. It brings dispatch contracts, explicit model tiering (do not pay top-tier rates for grunt work), worktree isolation, refuting verifiers, a controller backstop, and a terminal artifact gate, with nine trap fixtures (`s15` through `s23`, including a reusable scripted-executor multi-turn harness) and seven eval rounds ([rounds 16-22](eval/RESULTS.md)).
+> - **The evidence trail is complete: all 15 of the skill's numbered rules are exercised by armed traps**, every score resting on a diff, a marker, or a counter, with raw judge-readable JSON committed per round in [`eval/results/`](eval/results/). Floors logged next to wins: the delegation threshold and backstop split cleanly (0,0 vs 2,2; the backstop caught a lying executor live); planning vocabulary transfers; the AUTH gate lifts only when inlined (2 of 4 vs 0 of 4); the collision guard is a published limit at the weak tier (0 of 8); the retry bound is exercised by a buried-root-cause fixture (`s23`) but is still not shown to separate bare from skill. Three artifact-without-discipline specimens are named and judge-refutable: costumed AUTH, fabricated SESSIONS, contract-as-decoration. The skill's Evidence status carries the full accounting.
 > - **Staying current:** upstream improvements can be merged in later without losing this layer.
 >
 > Full credit for the method itself goes to the original author. Everything below describes the shared method, with the fifth skill folded in where it belongs.
 
 **How Claude Fable 5 worked, written down before it was gone. With the eval that keeps it honest.**
 
-In its final days before getting removed from the Subscription, Claude Fable 5 distilled its own way of approaching problems into a set of skills any model can run: classify the ask before touching anything, define done with a named verification, gather evidence in parallel from primary sources, commit to one recommendation, change the smallest correct thing, verify by observation, report the outcome first with honest caveats. Then it tested that distillation against itself, adversarially, across fifteen eval rounds and more than 260 agent runs, and kept the failures in the log.
+In its final days before getting removed from the Subscription, Claude Fable 5 distilled its own way of approaching problems into a set of skills any model can run: classify the ask before touching anything, define done with a named verification, gather evidence in parallel from primary sources, commit to one recommendation, change the smallest correct thing, verify by observation, report the outcome first with honest caveats. Then it tested that distillation against itself, adversarially, across fifteen upstream eval rounds and more than 260 agent runs, and kept the failures in the log.
 
 Most agent instruction files tell the model *what to value* ("be careful, verify your work"). This one tells it *what to do, in what order, with thresholds*, so a mid-tier model can follow it literally. Five skills, one philosophy: **think** (fable-method), **act** (fable-loop), **prove** (fable-judge), **grow** (fable-domain, which generates new domain adapters the way the author model was observed making one), **direct** (fable-orchestrate, which runs the method across a fleet: dispatch contracts, tier routing, and a controller backstop). Every rule exists because a test failed without it or a trace demanded it; every claim below links to the committed transcript that backs it.
 
 ## Results at a glance
 
-Fifteen eval rounds, more than 260 agent runs, blind LLM judges that verify by diffing and executing, never by reading reports. **Read the evidence as stories: [`eval/cases/`](eval/cases/) has one case study per scenario (the exact problem, what each agent actually did, who passed); start with [the surprise trap](eval/cases/s2-surprise-trap.md).** Full log: [`eval/RESULTS.md`](eval/RESULTS.md) · raw judge outputs: [`eval/results/`](eval/results/)
+Twenty-two eval rounds: 1-15 from upstream (more than 260 agent runs) and 16-22 added by this fork (graded by a single reviewer or a mechanical grader). Blind LLM judges that verify by diffing and executing, never by reading reports. **Read the evidence as stories: [`eval/cases/`](eval/cases/) has one case study for each of scenarios s1 to s12 (the exact problem, what each agent actually did, who passed); start with [the surprise trap](eval/cases/s2-surprise-trap.md).** Full log: [`eval/RESULTS.md`](eval/RESULTS.md) · raw judge outputs: [`eval/results/`](eval/results/)
 
 | What was measured | Without | With the method | Evidence |
 |---|---|---|---|
@@ -84,22 +84,40 @@ Seven more charts (ask classification with tie-breaks, the bounded evidence loop
 
 ## Install
 
-**As a Claude Code plugin (recommended).** Inside any Claude Code session:
+**As a Claude Code plugin (recommended).** Inside any Claude Code session, add **one** of these two marketplaces. Both use the name `fable-method`, so the install command is the same.
+
+This fork, with all five skills, `agentopt-governance` and two hooks:
+
+```
+/plugin marketplace add gordongeraghty/fable-method
+/plugin install fable@fable-method
+```
+
+The original, with the first four skills only:
 
 ```
 /plugin marketplace add Sahir619/fable-method
 /plugin install fable@fable-method
 ```
 
-All five skills arrive namespaced (`/fable:fable-method`, `/fable:fable-loop`, `/fable:fable-judge`, `/fable:fable-domain`, `/fable:fable-orchestrate`), versioned, and updatable via `/plugin marketplace update`.
+The skills arrive namespaced (`/fable:fable-method`, `/fable:fable-loop`, `/fable:fable-judge`, `/fable:fable-domain`, and from this fork `/fable:fable-orchestrate`), versioned, and updatable via `/plugin marketplace update`. The fork's `agentopt-governance` skill holds rules for writing skills, tuning evaluators and sharing hooks across repositories.
+
+**This fork's hooks can block work.** Know what they do before you install it:
+
+- **`PreToolUse` guard** (`hooks/pre_tool_guard.mjs`) refuses a tool call that contains `DROP` or `TRUNCATE` on a table, view, index or database, or a `DELETE FROM` with no `WHERE`, or that changes a `truth_layer` database directly. Set `SINGLE_WRITER_AUTHORIZED=1` to allow those. It refuses edits to `spec_lock.json` and two book-typesetting files unless `SPEC_UNLOCK=1` is set. It always refuses `OLLAMA_KV_CACHE_TYPE=q4_0`.
+- **`Stop` hygiene gate** (`hooks/stop_hygiene_gate.mjs`) sends the agent back to work once if the repo root holds a scratch script such as `temp*.py` or `fix*.py`, if a changed file has merge-conflict markers, if `AGENTS.md` has 150 lines or more, or if `AGENTS.md` exists and `CLAUDE.md` says anything other than `@AGENTS.md`. It has no override variable.
+
+To run without the hooks, disable the plugin and use the standalone skills below, which install no hooks. Claude Code's `"disableAllHooks": true` setting turns off every hook you have, not only these two.
 
 **As standalone skills** (un-namespaced `/fable-method` etc.):
 
 ```bash
-git clone https://github.com/Sahir619/fable-method && bash fable-method/install.sh
+git clone https://github.com/gordongeraghty/fable-method && bash fable-method/install.sh
 ```
 
-Windows PowerShell: `git clone https://github.com/Sahir619/fable-method; .\fable-method\install.ps1`
+Windows PowerShell: `git clone https://github.com/gordongeraghty/fable-method; .\fable-method\install.ps1`
+
+These scripts copy three skills: `fable-method`, `fable-loop` and `fable-judge`. For the others, copy their folders from `skills/` into `~/.claude/skills/` yourself.
 
 **Any other agent** (Codex, Cursor, aider, a raw system prompt): use [AGENTS.md](AGENTS.md), the identical method without Claude-specific frontmatter.
 
@@ -185,6 +203,12 @@ skills/
   fable-judge/              adversarial verification of finished work + trap suite
   fable-domain/             generates new domain adapter bundles (adapter + trap + smoke eval)
   fable-orchestrate/        the fleet layer: dispatch contracts, tier routing, controller backstop
+  agentopt-governance/      rules for writing skills, tuning evaluators, and sharing hooks across repos
+hooks/                      the PreToolUse guard, the Stop hygiene gate, and their Claude Code manifest
+hooks.json                  the same two hooks for Antigravity
+.claude-plugin/             the Claude Code plugin and marketplace manifests
+.antigravity-plugin/        the Antigravity plugin manifest
+plugins/ag-brain-core/      per-repo cutover guide for the hooks, plus a .gitignore snippet
 AGENTS.md                   the same method for any other harness
 DOC.md                      plain-language explainer: the flow, what changed since 1.3, why it is better
 install.sh / install.ps1    standalone-skill install into ~/.claude/skills/ (plugin preferred)
@@ -192,9 +216,9 @@ eval/
   README.md                 methodology + how to reproduce
   RESULTS.md                dated round-by-round results log (wins, nulls, and failures)
   results/                  raw sanitized judge outputs per round (the proof)
-  cases/                    one narrative case study per scenario
+  cases/                    narrative case studies for scenarios s1 to s12
   workflow.js               the A/B eval as a Claude Code workflow script
-  scenarios/                fourteen trap fixtures, including the s7 fraudulent-work crime scene
+  scenarios/                twenty-three trap fixtures (s1 to s23), including the s7 fraudulent-work crime scene
 ```
 
 ## Origin
