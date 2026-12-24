@@ -29,20 +29,23 @@ function collectStrings(val, out = []) {
 // A quote that is never closed runs to the end, so no input is scanned twice.
 const QUOTED = /"(?:\\[\s\S]|[^"\\])*(?:"|$)|'[^']*(?:'|$)/g;
 
-// Split a shell command at unquoted separators. Heredoc bodies become quoted strings, so prose in them is never read as a command.
-function shellSegments(command) {
+// Split a shell command at unquoted separators and drop comments. Heredoc bodies become quoted strings, so prose in them is never read as a command.
+function shellSegments(command, isPowerShell) {
   const asQuoted = (body) => ` '${body.replace(/["']/g, " ")}'`;
-  const flat = command
+  // PowerShell escapes a quote with a backtick, never with a backslash.
+  const source = isPowerShell ? command.replace(/`["']/g, " ").replace(/\\(?=")/g, "/") : command.replace(/'\\''/g, " ");
+  const flat = source
     .replace(/\\\r?\n/g, " ")
     .replace(/@(["'])\r?\n([\s\S]*?)(?:\n\1@|$)/g, (_, _q, body) => asQuoted(body))
     .replace(
-      /(?<!<)<<-?[ \t]*(["']?)(\w+)\1([^\n]*)\n([\s\S]*?)(?:(?<=\n)[ \t]*\2[ \t]*\r?(?=\n|$)|$)/g,
-      (_, _q, _tag, rest, body) => asQuoted(body) + rest,
+      /(?<!<)<<-?[ \t]*\\?(["']?)(\w+)\b\1([^\n]*)\n([\s\S]*?)((?<=\n)[ \t]*\2[ \t]*\r?(?=\n|$)|$)/g,
+      (all, _q, _tag, rest, body, end) => (end ? asQuoted(body) + rest : all),
     );
   const segments = [""];
-  for (const t of flat.match(/"(?:\\[\s\S]|[^"\\])*(?:"|$)|'[^']*(?:'|$)|[;&|\n()]|[^;&|\n()"']+/g) || []) {
+  const token = /"(?:\\[\s\S]|[^"\\])*(?:"|$)|'[^']*(?:'|$)|(?<![^\s;&|()])#[^\n]*|[;&|\n()]|[^;&|\n()"'#]+|#/g;
+  for (const t of flat.match(token) || []) {
     if (/^[;&|\n()]$/.test(t)) segments.push("");
-    else segments[segments.length - 1] += t;
+    else if (!/^#./.test(t)) segments[segments.length - 1] += t;
   }
   return segments;
 }
@@ -51,16 +54,18 @@ function shellSegments(command) {
 const SQL_CLIENT =
   /^\s*(?:\w+=\S*\s+)*(?:(?:sudo|env|time|docker|podman|kubectl)\s(?:.*\s)?)?(?:\S*[\\/])?(?:psql|sqlite3|mysql|mariadb|duckdb|sqlcmd)(?:\.exe)?(?=\s|$)/i;
 
-function isDestructiveStatement(statement) {
-  return (
-    (/\bDELETE\s+FROM\b/i.test(statement) && !/\bWHERE\b/i.test(statement)) ||
-    /\bTRUNCATE\s+(?!(?:ON|OR)\b)["'`\w]/i.test(statement)
-  );
+// Only a statement that starts with DELETE or TRUNCATE counts, so the words in comments, names and values do not.
+function isDestructiveSql(quoted) {
+  return quoted
+    .slice(1)
+    .replace(/--.*/g, "")
+    .split(";")
+    .some((s) => (/^\s*DELETE\s+FROM\b/i.test(s) && !/\bWHERE\b/i.test(s)) || /^\s*TRUNCATE\s+["'`\\\w]/i.test(s));
 }
 
-// An output redirect straight into a protected file.
+// An output redirect to a protected file by relative path. Copies to /tmp, $TMP or another drive are fine.
 const REDIRECT_TO_PROTECTED = new RegExp(
-  `(?<![-=])>\\s*(?:[^\\s<>]*/)?(?:${PROTECTED_TARGETS.map((p) => p.replace(/\./g, "\\.")).join("|")})(?![\\w.-])`,
+  `(?<![-=])>\\s*(?:[\\w.-]+/)*(?:${PROTECTED_TARGETS.map((p) => p.replace(/\./g, "\\.")).join("|")})(?![\\w.-])`,
 );
 
 // Drop quoted text, except a quoted path that is itself the redirect target.
@@ -142,8 +147,8 @@ function emitDeny(reason) {
 const strings = collectStrings(payload);
 const agArgs = payload?.toolCall?.args || {};
 const ccInput = payload?.tool_input || payload?.parameters || {};
-const command = String(ccInput.command || agArgs.CommandLine || "");
-const segments = shellSegments(command);
+const command = [ccInput.command, agArgs.CommandLine].find((v) => typeof v === "string") || "";
+const segments = shellSegments(command, payload.tool_name === "PowerShell");
 
 // 1. Block OLLAMA_KV_CACHE_TYPE=q4_0 (8.3% greedy code similarity collapse)
 if (strings.some((s) => /OLLAMA_KV_CACHE_TYPE\s*=\s*["']?q4_0\b/i.test(s))) {
@@ -164,7 +169,7 @@ if (process.env.SINGLE_WRITER_AUTHORIZED !== "1") {
     }
   }
   for (const segment of segments) {
-    if (SQL_CLIENT.test(segment.replace(QUOTED, "")) && segment.split(";").some(isDestructiveStatement)) {
+    if (SQL_CLIENT.test(segment.replace(QUOTED, "")) && (segment.match(QUOTED) || []).some(isDestructiveSql)) {
       emitDeny("BLOCKED by pre_tool_guard.mjs: Destructive SQL detected without SINGLE_WRITER_AUTHORIZED=1.");
     }
   }

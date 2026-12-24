@@ -176,7 +176,7 @@ if os.path.isfile(pre_hook):
     else:
         ok("pre_tool_guard.mjs dual-IDE exit-0 JSON deny verified")
 
-# Shell command cases for the guard: (command, should_be_denied). Started together to keep this fast.
+# Shell command cases for the guard: (command, should_be_denied[, tool name]). Started together to keep this fast.
 COMMIT_HEREDOC = """git commit -m "$(cat <<'EOF'
 Guard: catch TRUNCATE users
 
@@ -218,12 +218,36 @@ GUARD_CASES = [
     ('psql -f load.sql && echo "truncate done"', False),
     ('psql -c "REVOKE TRUNCATE ON users FROM anon"', False),
     ("psql -c 'delete from users where id=1'", False),
+    ("psql -c \"SELECT date_trunc('day', ts) -- truncate to day\nFROM events\"", False),
+    ("psql <<EOF\n-- Old jobs used to delete from staging here\nSELECT 1;\nEOF", False),
+    ("sqlite3 tasks.db \"SELECT id FROM issues WHERE title LIKE '%truncate long names%'\"", False),
+    ("sqlite3 tasks.db \"INSERT INTO todo(title) VALUES ('Truncate long names')\"", False),
+    ("psql <<'EOF'\nCREATE FUNCTION f() RETURNS trigger AS $$\nBEGIN\n  IF TG_OP = 'TRUNCATE' THEN\n    RETURN NULL;\n"
+     "  END IF;\n  RETURN NEW;\nEND\n$$ LANGUAGE plpgsql;\nEOF", False),
+    ("psql <<EOF\nDELETE FROM sessions -- expired only; keep live ones\nWHERE expires_at < now();\nEOF", False),
+    (r"git commit -m 'guard: don'\''t allow echo x > spec_lock.json'", False),
+    ("# don't edit the lock by hand\ngit commit -m 'docs: explain why echo > spec_lock.json is refused'", False),
+    ("# never do: echo {} > spec_lock.json\ncat spec_lock.json", False),
+    ("git commit -F - <<\\EOF\npsql -c TRUNCATE users is refused\nEOF", False),
+    ("git commit -m 'handle <<EOF bodies\nblock > spec_lock.json'", False),
+    ("git commit -m \"a\n# don't\" -m \"b > spec_lock.json\"", False),
+    ("git show origin/main:spec_lock.json > /tmp/spec_lock.json", False),
+    ('git show HEAD:spec_lock.json > "$TMP/spec_lock.json"', False),
+    (r'Set-Location "C:\repo\"; git commit -m "deny > spec_lock.json"', False, "PowerShell"),
+    (r'git commit -m "refuse `"echo x > spec_lock.json`" writes"', False, "PowerShell"),
+    ("# don't keep old rows\npsql -c 'DELETE FROM users'", True),
+    ("psql -c 'DELETE FROM users' # no WHERE", True),
+    ('psql -c "DELETE FROM users" -c "SELECT 1 FROM a WHERE x=1"', True),
+    ("echo $((1 << 4))\npsql -c 'TRUNCATE users'", True),
+    ('psql --command="TRUNCATE users"', True),
+    (r'cd "C:\repo\"; psql -c "TRUNCATE users"', True, "PowerShell"),
+    ("echo {} > ./spec_lock.json", True),
 ]
 
 if os.path.isfile(pre_hook):
     guard_env = {k: v for k, v in os.environ.items() if k not in ("SINGLE_WRITER_AUTHORIZED", "SPEC_UNLOCK")}
     running = []
-    for command, deny in GUARD_CASES:
+    for command, deny, *tool in GUARD_CASES:
         proc = subprocess.Popen(
             ["node", pre_hook],
             stdin=subprocess.PIPE,
@@ -235,7 +259,7 @@ if os.path.isfile(pre_hook):
         proc.stdin.write(json.dumps({
             "cwd": ROOT,
             "hook_event_name": "PreToolUse",
-            "tool_name": "Bash",
+            "tool_name": tool[0] if tool else "Bash",
             "tool_input": {"command": command},
         }))
         proc.stdin.close()
