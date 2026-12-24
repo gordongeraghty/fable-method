@@ -28,6 +28,8 @@ function collectStrings(val, out = []) {
 
 // A quote that is never closed runs to the end, so no input is scanned twice.
 const QUOTED = /"(?:\\[\s\S]|[^"\\])*(?:"|$)|'[^']*(?:'|$)/g;
+// One whole shell word that starts with a quote, such as "DELETE FROM "$T" WHERE id=1".
+const SQL_ARG = /(?:"(?:\\[\s\S]|[^"\\])*(?:"|$)|'[^']*(?:'|$))(?:"(?:\\[\s\S]|[^"\\])*(?:"|$)|'[^']*(?:'|$)|[^\s"'])*/g;
 
 // Split a shell command at unquoted separators and drop comments. Heredoc bodies become quoted strings, so prose in them is never read as a command.
 function shellSegments(command, isPowerShell) {
@@ -38,7 +40,7 @@ function shellSegments(command, isPowerShell) {
     .replace(/\\\r?\n/g, " ")
     .replace(/@(["'])\r?\n([\s\S]*?)(?:\n\1@|$)/g, (_, _q, body) => asQuoted(body))
     .replace(
-      /(?<!<)<<-?[ \t]*\\?(["']?)(\w+)\b\1([^\n]*)\n([\s\S]*?)((?<=\n)[ \t]*\2[ \t]*\r?(?=\n|$)|$)/g,
+      /(?<!<)<<-?[ \t]*\\?(["']?)([A-Za-z_]\w*)\b\1([^\n]*)\n([\s\S]*?)((?<=\n)[ \t]*\2[ \t]*\r?(?=\n|$)|$)/g,
       (all, _q, _tag, rest, body, end) => (end ? asQuoted(body) + rest : all),
     );
   const segments = [""];
@@ -169,7 +171,7 @@ if (process.env.SINGLE_WRITER_AUTHORIZED !== "1") {
     }
   }
   for (const segment of segments) {
-    if (SQL_CLIENT.test(segment.replace(QUOTED, "")) && (segment.match(QUOTED) || []).some(isDestructiveSql)) {
+    if (SQL_CLIENT.test(segment.replace(QUOTED, "")) && (segment.match(SQL_ARG) || []).some(isDestructiveSql)) {
       emitDeny("BLOCKED by pre_tool_guard.mjs: Destructive SQL detected without SINGLE_WRITER_AUTHORIZED=1.");
     }
   }

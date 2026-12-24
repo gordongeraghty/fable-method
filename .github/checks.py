@@ -242,6 +242,11 @@ GUARD_CASES = [
     ('psql --command="TRUNCATE users"', True),
     (r'cd "C:\repo\"; psql -c "TRUNCATE users"', True, "PowerShell"),
     ("echo {} > ./spec_lock.json", True),
+    ('psql -c "DELETE FROM "$TABLE" WHERE id=1"', False),
+    ("psql -c \"DELETE FROM sessions \"'WHERE id=1'", False),
+    ('psql -c "DELETE FROM ""Users"" WHERE id=1"', False, "PowerShell"),
+    ("echo $((1 << 4))\ncat > notes.md <<'EOF'\nNever run: echo {} > spec_lock.json\nEOF", False),
+    ('psql -c "DELETE FROM "$TABLE', True),
 ]
 
 if os.path.isfile(pre_hook):
