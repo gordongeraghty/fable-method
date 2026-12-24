@@ -31,7 +31,7 @@ Five skills, one idea:
   controller backstop that re-runs the gates before trusting any executor's "done".
   Added in this fork; all 15 of its numbered rules are exercised by armed traps
   (s15-s22, with s23 adding a buried root cause for the retry bound; eval rounds
-  16-22), floors published beside wins; its Evidence status carries the full
+  16-22), floors published beside wins; `eval/RESULTS.md` carries the full
   accounting.
 
 Every rule exists because a test failed without it. The whole `eval/` directory
