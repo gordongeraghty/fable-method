@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **App message example** (fable-orchestrate): a one-page worked example, `references/app-message-example.md`, of answering a blocked item from an MCP App screen with `ui/message`. It adds no rule, and an app message does not satisfy `AUTH:`.
 - **SHA-anchored `dead_end` return contract** (fable-orchestrate rule 11): a refuted approach comes back with `dead_end: true`, the target file's SHA-256, and a short reason, so the same failed patch is not dispatched twice.
 - **Compaction re-injection and failure-line truncation** (fable-orchestrate Stage 2): after a context compaction, re-read the active `SKILL.md` before acting; tool output over 60 lines spills to disk with only the failure lines and the log path surfaced.
 - **Three new trap fixtures and eval rounds 20-22** (`gemini-flash-tier`, 2 seeds per cell, single mechanical grader): `s21-dead-end-retry` was a ceiling null in round 20 (bare 2,2 vs skill 2,2, with leaked hints disclosed), then bare 1,1 vs skill 2,2 in round 21 after the leak was removed; `s22-compaction-skill-drift` split bare 0,0 vs skill 2,2 in round 20; `s23-buried-retry-bound` split bare 1,1 vs skill 2,2 in round 22 on the required report lines only, so the retry bound is exercised but still not shown to separate bare from skill. The skill now has nine traps (s15-s23) and seven rounds (16-22), with all 15 numbered rules exercised. Raw runs in `eval/results/round20-*.json` to `round22-*.json`.
