@@ -26,6 +26,10 @@ An adapter earns a file only if its four nouns genuinely differ from existing ad
 - Skills stay lean; depth goes in `references/`, loaded on demand.
 - Run `python .github/checks.py` and `claude plugin validate .` before pushing; CI runs the first on every PR.
 
+## Repo setup for agent skills
+
+`AGENTS.md` is the portable method that people copy into their own projects, so this repo's own setup does not go in it. The setup for skills that need a tracker, triage labels or domain docs is in [`docs/agents/`](docs/agents/): [issue tracker](docs/agents/issue-tracker.md), [triage labels](docs/agents/triage-labels.md) and [domain docs](docs/agents/domain.md). Tickets go in `.scratch/`, which git ignores.
+
 ## Reporting issues
 
 The most valuable issue is a reproducible trap the method fails: a fixture plus what the model did. "It felt wrong" is a lead; a transcript is evidence.
