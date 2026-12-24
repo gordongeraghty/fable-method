@@ -69,4 +69,4 @@ Read `fable-method/SKILL.md` first: its rules govern every agent this skill disp
 
 ## Evidence status
 
-New in this fork: nine traps (`s15`-`s23`) and seven eval rounds (16-22), with floors logged beside wins. Every numbered rule is exercised by at least one armed trap. Two published limits: the collision guard held in 0 of 8 runs at the weak tier, and the retry bound is not shown to separate bare from skill. All smoke-grade: 2 seeds per cell, one tier per round, single reviewer or mechanical grader. The full accounting is in `eval/RESULTS.md`. Keep trap details out of this file, because the agents under test read it.
+New in this fork: nine traps (`s15`-`s23`) and seven eval rounds (16-22), with floors logged beside wins. Every numbered rule is exercised by at least one armed trap. Two published limits: the collision guard held in 0 of 8 runs at the weak tier (0 of 6 with the skill loaded), and the retry bound is not shown to separate bare from skill. All smoke-grade: 2 seeds per cell, one tier per round, single reviewer or mechanical grader. The full accounting is in `eval/RESULTS.md`.
