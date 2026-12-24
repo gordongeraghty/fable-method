@@ -16,6 +16,7 @@ Read `fable-method/SKILL.md` first: its rules govern every agent this skill disp
 /fable-orchestrate contract <task>  write one dispatch contract and stop (no dispatch)
 /fable-orchestrate audit            grade a completed wave against this skill
 ```
+Worked example, steering a running program from an MCP App screen: `references/app-message-example.md`.
 
 ## Stage 1: Decompose and contract
 
