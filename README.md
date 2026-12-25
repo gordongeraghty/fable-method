@@ -109,17 +109,29 @@ The skills arrive namespaced (`/fable:fable-method`, `/fable:fable-loop`, `/fabl
 
 To run without the hooks, disable the plugin and use the standalone skills below, which install no hooks. Claude Code's `"disableAllHooks": true` setting turns off every hook you have, not only these two.
 
-**As standalone skills** (un-namespaced `/fable-method` etc.):
+**As standalone Claude Code skills** (un-namespaced `/fable-method` etc.):
 
 ```bash
-git clone https://github.com/gordongeraghty/fable-method && bash fable-method/install.sh
+git clone https://github.com/gordongeraghty/fable-method && bash fable-method/install.sh --claude
 ```
 
-Windows PowerShell: `git clone https://github.com/gordongeraghty/fable-method; .\fable-method\install.ps1`
+Windows PowerShell: `git clone https://github.com/gordongeraghty/fable-method; .\fable-method\install.ps1 -Target claude`
 
-These scripts copy three skills: `fable-method`, `fable-loop` and `fable-judge`. For the others, copy their folders from `skills/` into `~/.claude/skills/` yourself.
+Both scripts copy all six skills: `fable-method`, `fable-loop`, `fable-judge`, `fable-domain`, `fable-orchestrate` and `agentopt-governance`. They install no hooks.
 
-**Any other agent** (Codex, Cursor, aider, a raw system prompt): use [AGENTS.md](AGENTS.md), the identical method without Claude-specific frontmatter.
+**As Codex skills:**
+
+```bash
+git clone https://github.com/gordongeraghty/fable-method && bash fable-method/install.sh --codex
+```
+
+Windows PowerShell: `git clone https://github.com/gordongeraghty/fable-method; .\fable-method\install.ps1 -Target codex`
+
+All six skills are installed into `$CODEX_HOME/skills`, or `~/.codex/skills` when `CODEX_HOME` is unset. They are available to Codex in a new turn.
+
+Both installers accept a custom destination for isolated or project-specific installs: `--dest PATH` in Bash or `-Destination PATH` in PowerShell.
+
+**Any other agent** (Cursor, aider, a raw system prompt): use [AGENTS.md](AGENTS.md), the identical method without product-specific frontmatter.
 
 **Make it proactive (recommended).** Skills fire best when nobody has to remember them. Add to your global `~/.claude/CLAUDE.md`:
 
@@ -204,6 +216,7 @@ skills/
   fable-domain/             generates new domain adapter bundles (adapter + trap + smoke eval)
   fable-orchestrate/        the fleet layer: dispatch contracts, tier routing, controller backstop
   agentopt-governance/      rules for writing skills, tuning evaluators, and sharing hooks across repos
+  */agents/openai.yaml      optional Codex display metadata for each skill
 hooks/                      the PreToolUse guard, the Stop hygiene gate, and their Claude Code manifest
 hooks.json                  the same two hooks for Antigravity
 .claude-plugin/             the Claude Code plugin and marketplace manifests
@@ -211,7 +224,7 @@ hooks.json                  the same two hooks for Antigravity
 plugins/ag-brain-core/      per-repo cutover guide for the hooks, plus a .gitignore snippet
 AGENTS.md                   the same method for any other harness
 DOC.md                      plain-language explainer: the flow, what changed since 1.3, why it is better
-install.sh / install.ps1    standalone-skill install into ~/.claude/skills/ (plugin preferred)
+install.sh / install.ps1    standalone install into Claude Code or Codex skill directories
 eval/
   README.md                 methodology + how to reproduce
   RESULTS.md                dated round-by-round results log (wins, nulls, and failures)
