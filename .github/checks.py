@@ -286,6 +286,7 @@ PATH_CASES = [
     (agy_case("write_to_file", "TargetFile"), True),
     (agy_case("replace_file_content", "TargetFile"), True),
     ({"tool_input": {"path": "spec_lock.json"}}, True),
+    ({"tool_name": "mcp__fs__read_file", "tool_input": {"path": "a.txt", "sql": "DROP TABLE users;"}}, True),
 ]
 
 if os.path.isfile(pre_hook):
