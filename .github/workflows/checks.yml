@@ -19,11 +19,10 @@ jobs:
         run: |
           claude_home="$(mktemp -d)"
           bash install.sh --claude --dest "$claude_home/skills"
-          test -f "$claude_home/skills/fable-domain/SKILL.md"
+          diff -r skills "$claude_home/skills"
           codex_home="$(mktemp -d)"
           CODEX_HOME="$codex_home" bash install.sh --codex
-          test -f "$codex_home/skills/fable-domain/SKILL.md"
-          test -f "$codex_home/skills/fable-method/agents/openai.yaml"
+          diff -r skills "$codex_home/skills"
       - name: Smoke-test PowerShell Codex installer
         shell: pwsh
         run: |
@@ -32,7 +31,9 @@ jobs:
           ./install.ps1 -Target claude -Destination $claudeSkills
           ./install.ps1 -Target codex -Destination $codexSkills
           foreach ($destination in @($claudeSkills, $codexSkills)) {
-            if (-not (Test-Path (Join-Path $destination "fable-domain/SKILL.md"))) {
-              throw "fable-domain was not installed into $destination"
+            foreach ($skill in (Get-ChildItem skills -Directory).Name) {
+              if (-not (Test-Path (Join-Path $destination "$skill/SKILL.md"))) {
+                throw "$skill was not installed into $destination"
+              }
             }
           }

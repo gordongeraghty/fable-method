@@ -116,7 +116,7 @@ count = 0
 for root, dirs, files in os.walk(ROOT):
     dirs[:] = [d for d in dirs if d not in (".git",)]
     for f in files:
-        if not f.endswith((".md", ".js", ".json", ".py", ".sh", ".ps1", ".yml", ".csv")):
+        if not f.endswith((".md", ".js", ".json", ".py", ".sh", ".ps1", ".yml", ".yaml", ".csv")):
             continue
         p = os.path.join(root, f)
         try:

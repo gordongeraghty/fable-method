@@ -1,6 +1,8 @@
+[CmdletBinding()]
 param(
     [ValidateSet("claude", "codex")]
     [string]$Target = "claude",
+    [ValidateNotNullOrEmpty()]
     [string]$Destination
 )
 
