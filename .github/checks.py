@@ -262,10 +262,41 @@ GUARD_CASES = [
     ('psql -c "DELETE FROM "$TABLE', True),
 ]
 
+# (hook payload fields, should be denied): which tools may give a protected file as their path.
+def mcp_case(tool, key="path"):
+    return {"tool_name": tool, "tool_input": {key: "spec_lock.json"}}
+
+
+def agy_case(tool, key, path="C:/x/spec_lock.json"):
+    return {"toolCall": {"name": tool, "args": {key: path}}}
+
+
+PATH_CASES = [
+    (mcp_case("mcp__fs__read_file"), False),
+    (mcp_case("mcp__fs__read_text_file"), False),
+    (mcp_case("mcp__fs__get_file_info"), False),
+    (agy_case("view_file", "AbsolutePath"), False),
+    (agy_case("view_file_outline", "AbsolutePath", "C:/x/catalog/typesetting/design_system.py"), False),
+    (mcp_case("Edit", "file_path"), True),
+    (mcp_case("mcp__fs__write_file"), True),
+    (mcp_case("mcp__fs__edit_file"), True),
+    (mcp_case("mcp__fs__read_write_file"), True),
+    (mcp_case("mcp__sftp__get_file"), True),
+    (mcp_case("mcp__read_file__delete"), True),
+    (agy_case("write_to_file", "TargetFile"), True),
+    (agy_case("replace_file_content", "TargetFile"), True),
+    ({"tool_input": {"path": "spec_lock.json"}}, True),
+    ({"tool_name": "mcp__fs__read_file", "tool_input": {"path": "a.txt", "sql": "DROP TABLE users;"}}, True),
+]
+
 if os.path.isfile(pre_hook):
     guard_env = {k: v for k, v in os.environ.items() if k not in ("SINGLE_WRITER_AUTHORIZED", "SPEC_UNLOCK")}
+    cases = [
+        ({"tool_name": tool[0] if tool else "Bash", "tool_input": {"command": command}}, deny)
+        for command, deny, *tool in GUARD_CASES
+    ] + PATH_CASES
     running = []
-    for command, deny, *tool in GUARD_CASES:
+    for fields, deny in cases:
         proc = subprocess.Popen(
             ["node", pre_hook],
             stdin=subprocess.PIPE,
@@ -274,31 +305,26 @@ if os.path.isfile(pre_hook):
             text=True,
             env=guard_env,
         )
-        proc.stdin.write(json.dumps({
-            "cwd": ROOT,
-            "hook_event_name": "PreToolUse",
-            "tool_name": tool[0] if tool else "Bash",
-            "tool_input": {"command": command},
-        }))
+        proc.stdin.write(json.dumps({"cwd": ROOT, "hook_event_name": "PreToolUse", **fields}))
         proc.stdin.close()
         proc.stdin = None
-        running.append((command, deny, proc))
+        running.append((fields, deny, proc))
     wrong = 0
-    for command, deny, proc in running:
+    for fields, deny, proc in running:
         try:
             out = proc.communicate(timeout=10)[0]
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.communicate()
             wrong += 1
-            fail(f"pre_tool_guard.mjs timed out on {command!r}")
+            fail(f"pre_tool_guard.mjs timed out on {fields!r}")
             continue
         denied = '"permissionDecision":"deny"' in out
         if proc.returncode != 0 or denied != deny or (not deny and out.strip()):
             wrong += 1
-            fail(f"pre_tool_guard.mjs should {'deny' if deny else 'allow'} {command!r} (rc={proc.returncode})")
+            fail(f"pre_tool_guard.mjs should {'deny' if deny else 'allow'} {fields!r} (rc={proc.returncode})")
     if not wrong:
-        ok(f"pre_tool_guard.mjs command cases ({len(GUARD_CASES)})")
+        ok(f"pre_tool_guard.mjs command cases ({len(GUARD_CASES)}) and path cases ({len(PATH_CASES)})")
 
 # The Stop gate's AGENTS.md limit: a line break at the end of the file is not an extra line
 stop_hook = os.path.join(ROOT, "hooks", "stop_hygiene_gate.mjs")
