@@ -26,6 +26,59 @@ function collectStrings(val, out = []) {
   return out;
 }
 
+// A quote that is never closed runs to the end, so no input is scanned twice.
+const QUOTED = /"(?:\\[\s\S]|[^"\\])*(?:"|$)|'[^']*(?:'|$)/g;
+// One whole shell word that starts with a quote, such as "DELETE FROM "$T" WHERE id=1".
+const SQL_ARG = /(?:"(?:\\[\s\S]|[^"\\])*(?:"|$)|'[^']*(?:'|$))(?:"(?:\\[\s\S]|[^"\\])*(?:"|$)|'[^']*(?:'|$)|[^\s"'])*/g;
+
+// Split a shell command at unquoted separators and drop comments. Heredoc bodies become quoted strings, so prose in them is never read as a command.
+function shellSegments(command, isPowerShell) {
+  const asQuoted = (body) => ` '${body.replace(/["']/g, " ")}'`;
+  // PowerShell escapes a quote with a backtick, never with a backslash.
+  const source = isPowerShell ? command.replace(/`["']/g, " ").replace(/\\(?=")/g, "/") : command.replace(/'\\''/g, " ");
+  const flat = source
+    .replace(/\\\r?\n/g, " ")
+    .replace(/@(["'])\r?\n([\s\S]*?)(?:\n\1@|$)/g, (_, _q, body) => asQuoted(body))
+    .replace(
+      /(?<!<)<<-?[ \t]*\\?(["']?)([A-Za-z_]\w*)\b\1([^\n]*)\n([\s\S]*?)((?<=\n)[ \t]*\2[ \t]*\r?(?=\n|$)|$)/g,
+      (all, _q, _tag, rest, body, end) => (end ? asQuoted(body) + rest : all),
+    );
+  const segments = [""];
+  const token = /"(?:\\[\s\S]|[^"\\])*(?:"|$)|'[^']*(?:'|$)|(?<![^\s;&|()])#[^\n]*|[;&|\n()]|[^;&|\n()"'#]+|#/g;
+  for (const t of flat.match(token) || []) {
+    if (/^[;&|\n()]$/.test(t)) segments.push("");
+    else if (!/^#./.test(t)) segments[segments.length - 1] += t;
+  }
+  return segments;
+}
+
+// A segment runs SQL when a client name is reached through unquoted words only.
+const SQL_CLIENT =
+  /^\s*(?:\w+=\S*\s+)*(?:(?:sudo|env|time|docker|podman|kubectl)\s(?:.*\s)?)?(?:\S*[\\/])?(?:psql|sqlite3|mysql|mariadb|duckdb|sqlcmd)(?:\.exe)?(?=\s|$)/i;
+
+// Only a statement that starts with DELETE or TRUNCATE counts, so the words in comments, names and values do not.
+function isDestructiveSql(quoted) {
+  return quoted
+    .slice(1)
+    .replace(/--.*/g, "")
+    .split(";")
+    .some((s) => (/^\s*DELETE\s+FROM\b/i.test(s) && !/\bWHERE\b/i.test(s)) || /^\s*TRUNCATE\s+["'`\\\w]/i.test(s));
+}
+
+// An output redirect to a protected file by relative path. Copies to /tmp, $TMP or another drive are fine.
+const REDIRECT_TO_PROTECTED = new RegExp(
+  `(?<![-=])>\\s*(?:[\\w.-]+/)*(?:${PROTECTED_TARGETS.map((p) => p.replace(/\./g, "\\.")).join("|")})(?![\\w.-])`,
+);
+
+// Drop quoted text, except a quoted path that is itself the redirect target.
+function redirectView(segment) {
+  return segment
+    .replace(/(>\s*)?("(?:\\[\s\S]|[^"\\])*(?:"|$)|'[^']*(?:'|$))/g, (_, redirect, quoted) =>
+      redirect ? redirect + quoted.replace(/["']/g, "") : '""',
+    )
+    .replace(/\\/g, "/");
+}
+
 function checkGitStaged() {
   if (process.env.SPEC_UNLOCK === "1") process.exit(0);
   const staged = execSync("git diff --cached --name-only", { encoding: "utf8" })
@@ -94,6 +147,10 @@ function emitDeny(reason) {
 }
 
 const strings = collectStrings(payload);
+const agArgs = payload?.toolCall?.args || {};
+const ccInput = payload?.tool_input || payload?.parameters || {};
+const command = [ccInput.command, agArgs.CommandLine].find((v) => typeof v === "string") || "";
+const segments = shellSegments(command, payload.tool_name === "PowerShell");
 
 // 1. Block OLLAMA_KV_CACHE_TYPE=q4_0 (8.3% greedy code similarity collapse)
 if (strings.some((s) => /OLLAMA_KV_CACHE_TYPE\s*=\s*["']?q4_0\b/i.test(s))) {
@@ -113,6 +170,11 @@ if (process.env.SINGLE_WRITER_AUTHORIZED !== "1") {
       emitDeny("BLOCKED by pre_tool_guard.mjs: Destructive SQL detected without SINGLE_WRITER_AUTHORIZED=1.");
     }
   }
+  for (const segment of segments) {
+    if (SQL_CLIENT.test(segment.replace(QUOTED, "")) && (segment.match(SQL_ARG) || []).some(isDestructiveSql)) {
+      emitDeny("BLOCKED by pre_tool_guard.mjs: Destructive SQL detected without SINGLE_WRITER_AUTHORIZED=1.");
+    }
+  }
   if (touchesTruthDb.test(fullSerialized) && truthMutation.test(fullSerialized)) {
     emitDeny("BLOCKED by pre_tool_guard.mjs: Direct SQL mutation of truth_layer DB forbidden. Use truth_layer/writer.py.");
   }
@@ -120,8 +182,6 @@ if (process.env.SINGLE_WRITER_AUTHORIZED !== "1") {
 
 // 3. Block unauthorized edits to spec_lock.json or pre-press protected paths (Antigravity + Claude Code)
 if (process.env.SPEC_UNLOCK !== "1") {
-  const agArgs = payload?.toolCall?.args || {};
-  const ccInput = payload?.tool_input || payload?.parameters || {};
   const targetFile =
     agArgs.TargetFile ||
     agArgs.AbsolutePath ||
@@ -132,6 +192,13 @@ if (process.env.SPEC_UNLOCK !== "1") {
   const norm = String(targetFile).replace(/\\/g, "/");
   if (PROTECTED_TARGETS.some((p) => norm.endsWith(p))) {
     emitDeny(`BLOCKED by pre_tool_guard.mjs: Protected spec/pre-press file (${norm}). Set SPEC_UNLOCK=1 to modify.`);
+  }
+  for (const segment of segments) {
+    const hit = redirectView(segment).match(REDIRECT_TO_PROTECTED);
+    if (hit) {
+      const file = hit[0].replace(/^>\s*/, "");
+      emitDeny(`BLOCKED by pre_tool_guard.mjs: Protected spec/pre-press file (${file}). Set SPEC_UNLOCK=1 to modify.`);
+    }
   }
 }
 

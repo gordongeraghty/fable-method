@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Hook gaps closed** (`hooks/`): the `PreToolUse` guard now reads SQL passed in quotes or a heredoc straight to a client such as `psql`, and refuses a statement that starts with `TRUNCATE` or with `DELETE FROM` and has no `WHERE`; it also refuses a shell redirect into a protected file by relative path. The `Stop` gate no longer counts the final line break as an extra `AGENTS.md` line, so a 149-line file passes. Repo checks run a table of commands that must be denied or allowed.
 - **App message example** (fable-orchestrate): a one-page worked example, `references/app-message-example.md`, of answering a blocked item from an MCP App screen with `ui/message`. It adds no rule, and an app message does not satisfy `AUTH:`.
 - **SHA-anchored `dead_end` return contract** (fable-orchestrate rule 11): a refuted approach comes back with `dead_end: true`, the target file's SHA-256, and a short reason, so the same failed patch is not dispatched twice.
 - **Compaction re-injection and failure-line truncation** (fable-orchestrate Stage 2): after a context compaction, re-read the active `SKILL.md` before acting; tool output over 60 lines spills to disk with only the failure lines and the log path surfaced.

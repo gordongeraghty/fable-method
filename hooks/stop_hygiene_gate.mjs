@@ -81,7 +81,9 @@ if (fs.existsSync(root)) {
 
   const agentsPath = path.join(root, "AGENTS.md");
   if (fs.existsSync(agentsPath)) {
-    const lines = fs.readFileSync(agentsPath, "utf8").split(/\r?\n/).length;
+    const parts = fs.readFileSync(agentsPath, "utf8").split(/\r?\n/);
+    // A line break at the end of the file does not start another line.
+    const lines = parts.at(-1) === "" ? parts.length - 1 : parts.length;
     if (lines >= 150) {
       violations.push(`AGENTS.md has ${lines} lines (must stay strictly < 150 lines).`);
     }
