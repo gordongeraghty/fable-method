@@ -1,6 +1,6 @@
 # `ag-brain-core` Dual-IDE Plugin Kit (`plugins/ag-brain-core/`)
 
-Drop-in, cross-platform (Windows NTFS + WSL2 Linux + macOS) hub assets packaged inside `gordongeraghty/fable-method` (`v1.5.0`):
+Drop-in, cross-platform (Windows NTFS + WSL2 Linux + macOS) hub assets packaged inside `gordongeraghty/fable-method` (`v1.6.0`):
 
 - **`../../.antigravity-plugin/plugin.json`** + **`../../hooks.json`**: Antigravity unwrapped hook manifest (omits `author`/`homepage`; `exit 0` JSON decisions).
 - **`../../.claude-plugin/plugin.json`** + **`../../hooks/hooks.json`**: Claude Code wrapped hook manifest (`CLAUDE_PLUGIN_ROOT` paths; `stop_hook_active` loop guard).
