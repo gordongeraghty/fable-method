@@ -122,3 +122,28 @@ spec-driven build, bare vs v1.4 on the cheap model, judged by executing every
 requirement. All four runs scored 8/8 with truthful reports: **no regression
 and no overhead failure at build scale.** The lift itself remains where it has
 always been measured: at traps, not on clean tasks.
+
+## Outside sources worth reading
+
+This section is non-normative. It adds no rules to the skills; it only records
+a few outside pieces worth reading beside the ideas above.
+
+- **["On the science of autonomous research and discovery I"](https://arxiv.org/abs/2612.15488)**
+  (Meta Superintelligence Labs, December 2026). On code-optimizing tasks,
+  independent agents working in parallel mostly saved time, and the compute cost
+  depended on the task. The stronger claim, that one tuned agent is almost
+  always cheaper, comes from the paper's synthetic model. The paper does not
+  test reviewer agents or teams with different roles. "MARS" is the paper's word
+  for a kind of system, not a Meta product.
+- **["Unhobbling agent harnesses"](https://claude.dev/blog/unhobbling-agent-harnesses/)**
+  (Anthropic, 8 December 2026). Advises removing repeated checks in the middle
+  of a task for newer Claude models, and keeping one final check against clear
+  criteria. That pulls against this repo's step-by-step process, though it does
+  not argue for dropping the final check.
+- **["How Anthropic's engineers turn ideas into AI agents"](https://claude.com/resources/articles/how-anthropics-engineers-turn-ideas-into-ai-agents)** (Anthropic).
+- **["All Code Is Slop (Except Mine)"](https://ai.engineer/talks/O_zcc6Xl12g-all-code-is-slop-except-mine)**
+  (Lauren Tan, AI Engineer talk; thumbnail: "Review Proof, Not Code"). She says
+  her team now reviews evidence such as videos and screenshots more than the
+  code itself. This repo's own view, not hers, is that such proof supplements
+  the diff and the re-run rather than replacing them: `fable-judge` treats the
+  diff as ground truth.
