@@ -190,7 +190,10 @@ if (process.env.SPEC_UNLOCK !== "1") {
     ccInput.path ||
     "";
   const norm = String(targetFile).replace(/\\/g, "/");
-  if (PROTECTED_TARGETS.some((p) => norm.endsWith(p))) {
+  // Only a name made entirely of read words counts as a read, so an unknown tool is still refused.
+  const READ_TOOL = /^(?:mcp__.*__)?(?:(?:read|view)(?:[_-]?(?:text|media|file|contents?|info|outline))*|get[_-]file[_-](?:info|contents?))$/i;
+  const isRead = READ_TOOL.test(String(payload?.toolCall?.name || payload?.tool_name || ""));
+  if (!isRead && PROTECTED_TARGETS.some((p) => norm.endsWith(p))) {
     emitDeny(`BLOCKED by pre_tool_guard.mjs: Protected spec/pre-press file (${norm}). Set SPEC_UNLOCK=1 to modify.`);
   }
   for (const segment of segments) {
