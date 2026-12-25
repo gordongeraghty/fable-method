@@ -1,0 +1,4 @@
+interface:
+  display_name: "AgentOpt Governance"
+  short_description: "Rules for skills, evaluators and hooks"
+  default_prompt: "Use $agentopt-governance to check this skill, evaluator or hook change against the governance rules."

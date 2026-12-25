@@ -1,0 +1,4 @@
+interface:
+  display_name: "Fable Orchestrate"
+  short_description: "Direct parallel executors with contracts and backstop gates"
+  default_prompt: "Use $fable-orchestrate to decompose this program, write dispatch contracts, and verify each track before integrating."
