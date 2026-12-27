@@ -18,6 +18,8 @@ Read `fable-method/SKILL.md` first: its rules govern every agent this skill disp
 ```
 Worked example, steering a running program from an MCP App screen: `references/app-message-example.md`.
 
+Worked example, dispatching a performance task: `references/noise-floor-replay-climbing.md`.
+
 ## Stage 1: Decompose and contract
 
 1. **Delegation threshold.** Any item beyond roughly 15 minutes of mechanical effort gets a contract and an executor; as the checkable proxy, an item that touches more than one file, changes more than about 10 lines, or needs any searching is over the threshold. Below it, the orchestrator may handle the item directly, and fable-method's triviality gate then decides how much process that direct handling needs. The two tests differ on purpose: the threshold decides WHO does the work, the gate decides how much loop the work gets.
