@@ -1,40 +1,53 @@
-# Noise-Floor Replay Climbing for Performance Optimization Tasks
+# Example: dispatching a performance task
 
-This reference defines the execution contract for `fable-orchestrate` and `fable-loop` when an agent optimizes runtime latency, main-thread blocking, memory footprint, or throughput. It adapts the persistent replay-harness loop documented by [Perplexity Engineering](https://www.perplexity.ai/hub/blog/how-perplexity-made-sessions-faster) alongside the SHA-pinned replay task rules in `open-factory-spec-mapping.md`.
+This is an example. It adds no rule, and none of the skill's trap tests measure it. The rules are in [../SKILL.md](../SKILL.md).
 
-## 1. Why Performance Tasks Fail Without a Noise-Floor Gate
+It shows one way to write a contract when the goal is speed: less latency, less main-thread blocking, less memory or more throughput. The idea is to replay the same workload before and after each change, and to keep a change only when the gain is larger than the normal variation between runs (the "noise floor").
 
-Standard unit tests assert binary functional correctness, not latency distribution. When a coding agent attempts performance work without a pinned replay harness:
+Source, opened 28 December 2026: [How Perplexity made sessions faster](https://www.perplexity.ai/hub/blog/how-perplexity-made-sessions-faster). It describes a replay harness, a baseline with a noise floor, one change at a time, and a check that the output stays identical. The dispatch steps and the contract below are this repo's own adaptation.
 
-1. **Multi-variable confounding:** Stacking three optimizations in one diff hides whether change B regressed half of the gain from change A.
-2. **Jitter false positives:** Single-run wall-clock timings routinely fluctuate by `5%` to `20%` due to OS page-cache warmth, GC pauses, and background CPU scheduling, causing agents to commit dead weight.
-3. **Silent output drift:** Aggressive caching, lazy pagination, or skipped renders improve speed by subtly dropping required UI state or metadata.
+## Why unit tests are not enough
 
-## 2. The 4-Stage Performance Climbing Protocol
+- **Mixed changes.** With three optimizations in one diff, a gain from one can hide a loss from another.
+- **Noise.** Timings vary between runs because of caches, garbage collection and other work on the machine. A single faster run proves little.
+- **Changed output.** Caching, paging or skipping work can look faster because something is now missing.
 
-When dispatching a performance wave in `fable-orchestrate` (or iterating inside `fable-loop`), enforce these four stages in order:
+## One way to run it
 
-| Stage | Owner | Required Artifact & Acceptance Rule |
-| :--- | :--- | :--- |
-| **1. Metric Selection** | Orchestrator / Human | Name `1` to `2` user-facing metrics (for example initial content load `p50`/`p95` and post-render main-thread blocking window) plus an output-parity oracle. |
-| **2. Harness & Noise Floor** | Worker (Setup) | Commit or stage a deterministic replay script pinned to fixed synthetic/anonymized fixtures. Run `N >= 6` alternating cold/warm trials before editing production code to record baseline `median` and `IQR` (the noise floor). |
-| **3. Single-Variable Climb** | Worker (Loop) | Apply **strictly one logical optimization per iteration**. Re-run the exact same `N >= 6` workload. Keep the diff only if output parity passes `100%` and the median delta clears the measured noise band. Otherwise `git checkout` / revert immediately and test the next hypothesis. |
-| **4. Regression Ratchet** | Judge / CI Audit | `fable-judge` (running on an independent scorer model) verifies single-variable attribution, checks before-and-after receipts, and promotes any confirmed production regression into a permanent replay fixture. |
+| Step | Who | What comes back |
+|---|---|---|
+| 1. Choose the metric | Orchestrator, with the user | One or two numbers a user would notice, and a way to check that the output is unchanged |
+| 2. Measure the noise | Executor | A replay script on fixed, synthetic data, and the median and spread of repeated runs, before any production code changes. Name the spread you use, for example the interquartile range |
+| 3. Try one change | Executor | The same replay, before and after one change. Keep it if the output is identical and the gain is larger than the spread. Otherwise undo that change and return it as a `dead_end` (rule 11) |
+| 4. Check | Verifier, not the executor | The replay run again by someone else, one kept change at a time. The orchestrator still re-runs the gates itself (rule 10) |
 
-## 3. Dispatch Contract Template (`ACCEPT` & `VERIFY` Fields)
+Choose the number of runs from the spread you measure: the noisier the workload, the more runs it needs. State the number in the report. Keep cold and warm runs apart, because they answer different questions.
 
-Include these constraints verbatim in `fable-orchestrate` dispatch blocks for latency or rendering tickets:
+## Example contract
 
-- `CONSTRAINTS`: Measure baseline median and run-to-run variance across at least 6 alternating runs before modifying target files. Test one isolated hypothesis per commit. Revert any change whose delta sits inside baseline variance or alters functional output.
-- `ACCEPT`: Attach a before-and-after table reporting `N`, `p50`, `p95`, and variance for each kept commit, plus proof of output parity.
-- `VERIFY`: Replay harness exits `0` and target metric improves beyond the baseline noise floor without breaking existing test suites.
+The file names and numbers are invented.
 
-## 4. High-Yield Frontend Audit Checklist (React & Virtualized Views)
+```
+FILES: src/session/load.ts, bench/replay-session.mjs
+ACCEPT: median cold load over 10 runs improves by more than the baseline spread;
+  the rendered output is identical to the baseline; the report has the diff of each
+  kept change and a before-and-after table with its number of runs, median, p95 and
+  spread (interquartile range)
+CONSTRAINTS: <the standing prohibitions, fable-method Step 4 rule 8, pasted in full>;
+  measure the baseline before editing src/; one change per iteration; undo only your
+  own change when it fails, and return dead_end: true, file_sha256 and a short reason
+  for it; stop after three failed changes; touch no other file
+MODEL: mid tier
+VERIFY: node bench/replay-session.mjs --runs 10, which also compares the rendered
+  output with the baseline; then the existing test suite; paste both outputs
+```
 
-When profiling slow session loads or frame drops in browser and desktop React applications, prioritize these empirically verified bottlenecks in order:
+## Ideas to try in web apps
 
-1. **Bound initial pagination:** Load only the visible first page (for example `20` items instead of `100+`) and fetch older pages strictly on upward user scroll while restoring `[anchorId, pixelOffset]` on prepend.
-2. **Decouple sidebar/panel summaries:** Serve auxiliary panels (file lists, citations, summary stats) from an independent lightweight endpoint or query rather than scanning full history arrays on the main thread.
-3. **Prefetch on intentional hover (`~100 ms`):** Start route/data fetches after a `100 ms` pointer hover using the identical query-cache key so click navigation adopts the in-flight request (skipping slow or data-saver connections).
-4. **Preserve virtualizer height caches on append:** Never wipe measured row heights when new items arrive; `ResizeObserver` does not re-fire on unchanged existing rows.
-5. **Eliminate fresh inline object identities:** Hoist or memoize `{ __html: css }` objects passed to `dangerouslySetInnerHTML` (which otherwise force full-page WebKit/Chromium style recalculations on every render) and read rapidly streaming state via `useRef` inside toolbar click handlers rather than shared context dependencies.
+The article describes these changes in its own app, some with separate measurements and some without. Treat each one as a guess to measure in yours.
+
+- Load only the first page of a long history. Fetch older entries when the user scrolls up, and restore the scroll position afterwards.
+- Give side panels their own small request, so they do not need the full history.
+- Start loading when the user hovers over a link for about 100 ms, and let the click reuse that request.
+- Keep the measured row heights in a virtualized list when new rows arrive.
+- Do not create a new object for `dangerouslySetInnerHTML` on every render. In the article, this made WebKit recalculate styles across the page.

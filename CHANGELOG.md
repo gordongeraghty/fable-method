@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Performance task example** (fable-orchestrate): a one-page worked example, `references/noise-floor-replay-climbing.md`, of replaying one workload and keeping only the changes that beat the noise. It adds no rule and has not been measured by a trap test.
+
 ## 1.6.0 (2026-12-25, fork)
 
 Prepared before tagging. Together with the untagged `1.5.0` section below, this covers all changes merged since `v1.4.0`.
