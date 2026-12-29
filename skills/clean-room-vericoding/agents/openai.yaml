@@ -1,0 +1,4 @@
+interface:
+  display_name: "Clean-Room Vericoding"
+  short_description: "Three-surface gates and blind ClaimCheck"
+  default_prompt: "Use $clean-room-vericoding to lock the spec, check Surfaces A/B/C, and run blind ClaimCheck review."

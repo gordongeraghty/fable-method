@@ -24,7 +24,7 @@ if ($Destination) {
 }
 
 New-Item -ItemType Directory -Force -Path $dst | Out-Null
-$skills = @("fable-method", "fable-loop", "fable-judge", "fable-domain", "fable-orchestrate", "agentopt-governance")
+$skills = @("fable-method", "fable-loop", "fable-judge", "fable-domain", "fable-orchestrate", "agentopt-governance", "clean-room-vericoding")
 foreach ($skill in $skills) {
     Copy-Item (Join-Path $src "skills\$skill") $dst -Recurse -Force
 }
