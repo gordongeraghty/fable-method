@@ -3,7 +3,8 @@
  * Dual-IDE Fast (<1s) Cross-Platform Stop Hygiene Gate (`stop_hygiene_gate.mjs`)
  *
  * Verified against Nov 2026 Antigravity & Claude Code Stop contracts:
- *   - Short-circuits immediately if `payload.stop_hook_active === true` (prevents Claude Code infinite Stop loop!).
+ *   - Short-circuits immediately if `payload.stop_hook_active === true` (Claude Code) or
+ *     `payload.continuationActive === true` (Antigravity), to prevent an infinite Stop loop.
  *   - Resolves workspace root via `payload.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd()`
  *     (since Antigravity plugin hooks execute with `cwd = <plugin_root>`).
  *   - Checks: (1) root scratch `.py` pollution, (2) unresolved Git merge-conflict markers on dirty files,
@@ -32,8 +33,8 @@ if (raw) {
   }
 }
 
-// Mandatory Claude Code infinite-loop breaker
-if (payload.stop_hook_active === true) {
+// Mandatory infinite-loop breaker
+if (payload.stop_hook_active === true || payload.continuationActive === true) {
   process.exit(0);
 }
 
@@ -45,7 +46,8 @@ if ([payload.cwd, process.env.CLAUDE_PROJECT_DIR, process.cwd()].some(isInsideSt
   process.exit(0);
 }
 
-const isClaude = Boolean(process.env.CLAUDECODE || payload.hook_event_name);
+// CLAUDECODE is inherited by anything started from Claude Code, so an Antigravity-shaped payload outranks it.
+const isClaude = Boolean(payload.hook_event_name || (process.env.CLAUDECODE && !payload.hookEventName));
 const root = payload.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd();
 const violations = [];
 
@@ -57,13 +59,14 @@ if (fs.existsSync(root)) {
     }
   }
 
-  // Fast merge-conflict marker scan over modified/untracked files (`<<<<<<<`, `=======`, `>>>>>>>`)
+  // Fast merge-conflict marker scan over modified/untracked files (`<<<<<<<`, `>>>>>>>`)
   if (fs.existsSync(path.join(root, ".git"))) {
     try {
       const dirtyLines = execSync("git status --porcelain", { cwd: root, encoding: "utf8" })
         .split(/\r?\n/)
         .filter(Boolean);
-      const conflictRe = /^(<{7}\s|={7}$|>{7}\s)/m;
+      // A bare ======= is also a Markdown heading underline, so only the outer markers count.
+      const conflictRe = /^(<{7}\s|>{7}\s)/m;
       for (const line of dirtyLines) {
         const relFile = line.slice(3).trim().replace(/^"(.*)"$/, "$1");
         const fullPath = path.join(root, relFile);
