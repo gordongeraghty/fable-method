@@ -4,8 +4,8 @@
  *
  * Verified against Nov 2026 Antigravity (`agy` v1.5+ / IDE v2.1.1) & Claude Code (v2.1.323):
  *   - Antigravity stdin uses camelCase (`toolCall.name`, `toolCall.args.Path` / `CommandLine`)
- *     and REQUIRES `exit 0` EVEN WHEN DENYING (`{"decision": "deny", "reason": "..."}`); non-zero
- *     exit codes crash Antigravity's hook runner!
+ *     and REQUIRES `exit 0` EVEN WHEN DENYING (`{"decision": "deny", "reason": "..."}`); it ignores
+ *     a hook that exits non-zero, so the deny would be lost.
  *   - Claude Code stdin uses snake_case (`hook_event_name`, `tool_name`, `tool_input.file_path` / `command`)
  *     and accepts `exit 0` + `{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", ...}}`.
  *   - Supports `--git-staged` mode (`exit 1` on violation) for `.git/hooks/pre-commit` to backstop
@@ -150,7 +150,7 @@ function emitDeny(reason) {
   } else {
     process.stdout.write(JSON.stringify({ decision: "deny", reason }) + "\n");
   }
-  // MUST exit 0 in both IDEs so Antigravity parses JSON deny without crashing!
+  // MUST exit 0 in both IDEs: Antigravity ignores a hook that exits non-zero, so the deny would be lost.
   process.exit(0);
 }
 
@@ -173,7 +173,7 @@ if (process.env.SINGLE_WRITER_AUTHORIZED !== "1") {
   const truthMutation = /\b(?:INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|ALTER\s+TABLE|REPLACE\s+INTO|ATTACH\s+|COPY\s+.*\s+TO)\b/i;
   const touchesTruthDb = /(?:truth_layer[/\\].*\.(?:db|sqlite|sqlite3|duckdb)|(?:research_truth|graph_plane)\.(?:db|duckdb))/i;
   // The working directory counts here: a relative .db name may sit inside truth_layer/.
-  const fullSerialized = JSON.stringify([payload.cwd, agArgs, ccInput]);
+  const fullSerialized = JSON.stringify([`${payload.cwd}/`, agArgs, ccInput]);
 
   for (const s of strings) {
     if (dropOrTruncate.test(s) || (unguardedDelete.test(s) && !/\bWHERE\b/i.test(s))) {

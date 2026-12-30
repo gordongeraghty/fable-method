@@ -33,8 +33,12 @@ if (raw) {
   }
 }
 
-// Mandatory infinite-loop breaker
-if (payload.stop_hook_active === true || payload.continuationActive === true) {
+// Mandatory infinite-loop breaker. Antigravity also reports turns the user cancelled or that hit an error or a limit: let those end.
+if (
+  payload.stop_hook_active === true ||
+  payload.continuationActive === true ||
+  /^(?:USER_CANCELED|ERROR|MAX_\w+)$/.test(payload.terminationReason)
+) {
   process.exit(0);
 }
 

@@ -151,11 +151,14 @@ try:
         with io.open(os.path.join(ROOT, rel), encoding="utf-8") as f:
             texts[rel] = f.read()
     problems = []
-    for name, events in json.loads(texts["hooks.json"]).items():
-        if any("matcher" not in g or "hooks" not in g for g in events.get("PreToolUse", [])):
-            problems.append(f"{name}: PreToolUse groups need 'matcher' and 'hooks'")
-        if any("command" not in h for h in events.get("Stop", [])):
-            problems.append(f"{name}: Stop entries need 'command' directly")
+    named = json.loads(texts["hooks.json"])
+    # Direct lookups: a missing or misspelt key raises, and the except below reports it
+    group = named["fable-pre-tool-guard"]["PreToolUse"][0]
+    stop = named["fable-stop-hygiene-gate"]["Stop"][0]
+    if not group["matcher"] or "hooks/pre_tool_guard.mjs" not in group["hooks"][0]["command"]:
+        problems.append("PreToolUse does not run the guard")
+    if "hooks/stop_hygiene_gate.mjs" not in stop["command"]:
+        problems.append("Stop does not run the hygiene gate")
     if '"timeoutMs"' in texts["hooks.json"]:
         problems.append("use 'timeout' in seconds, not 'timeoutMs'")
     for rel in re.findall(r"hooks/\w+\.mjs", texts["hooks.json"] + texts["hooks/hooks.json"]):
@@ -344,7 +347,7 @@ PATH_CASES = [
     (agy_case("write_to_file", "TargetFile", r"C:\x\SPEC_LOCK.JSON"), True),
     (agy_case("write_to_file", "TargetFile", "C:/x/my_spec_lock.json"), False),
     ({**agy_case("read_file", "Path", "a.txt"), "lastUserInput": "DROP TABLE users;"}, False),
-    ({"cwd": "C:/repo/truth_layer/data", "tool_input": {"command": 'sqlite3 prices.db "UPDATE t SET x=1"'}}, True),
+    ({"cwd": "C:/repo/truth_layer", "tool_input": {"command": 'sqlite3 prices.db "UPDATE t SET x=1"'}}, True),
 ]
 
 if os.path.isfile(pre_hook):
@@ -392,6 +395,8 @@ if os.path.isfile(stop_hook):
         (150, {"hook_event_name": "Stop"}, "block"),
         (150, {"hookEventName": "Stop"}, "continue"),
         (150, {"hookEventName": "Stop", "continuationActive": True}, None),
+        (150, {"hookEventName": "Stop", "terminationReason": "NO_TOOL_CALL"}, "continue"),
+        (150, {"hookEventName": "Stop", "terminationReason": "USER_CANCELED"}, None),
     ):
         with tempfile.TemporaryDirectory() as tmp:
             with io.open(os.path.join(tmp, "AGENTS.md"), "w", encoding="utf-8", newline="\n") as f:
