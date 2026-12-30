@@ -3,9 +3,9 @@
  * Dual-IDE Cross-Platform Polyglot PreToolUse & Git Pre-Commit Guard (`pre_tool_guard.mjs`)
  *
  * Verified against Nov 2026 Antigravity (`agy` v1.5+ / IDE v2.1.1) & Claude Code (v2.1.323):
- *   - Antigravity stdin uses camelCase (`toolCall.name`, `toolCall.args.TargetFile` / `CommandLine`)
- *     and REQUIRES `exit 0` EVEN WHEN DENYING (`{"decision": "deny", "reason": "..."}`); non-zero
- *     exit codes crash Antigravity's hook runner!
+ *   - Antigravity stdin uses camelCase (`toolCall.name`, `toolCall.args.Path` / `CommandLine`)
+ *     and REQUIRES `exit 0` EVEN WHEN DENYING (`{"decision": "deny", "reason": "..."}`); it ignores
+ *     a hook that exits non-zero, so the deny would be lost.
  *   - Claude Code stdin uses snake_case (`hook_event_name`, `tool_name`, `tool_input.file_path` / `command`)
  *     and accepts `exit 0` + `{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", ...}}`.
  *   - Supports `--git-staged` mode (`exit 1` on violation) for `.git/hooks/pre-commit` to backstop
@@ -24,6 +24,12 @@ function collectStrings(val, out = []) {
   else if (Array.isArray(val)) val.forEach((v) => collectStrings(v, out));
   else if (val && typeof val === "object") Object.values(val).forEach((v) => collectStrings(v, out));
   return out;
+}
+
+// A protected target by whole path segments, in any letter case.
+function isProtected(file) {
+  const norm = `/${String(file).replace(/\\/g, "/").toLowerCase()}`;
+  return PROTECTED_TARGETS.some((p) => norm.endsWith(`/${p}`));
 }
 
 // A quote that is never closed runs to the end, so no input is scanned twice.
@@ -68,6 +74,7 @@ function isDestructiveSql(quoted) {
 // An output redirect to a protected file by relative path. Copies to /tmp, $TMP or another drive are fine.
 const REDIRECT_TO_PROTECTED = new RegExp(
   `(?<![-=])>\\s*(?:[\\w.-]+/)*(?:${PROTECTED_TARGETS.map((p) => p.replace(/\./g, "\\.")).join("|")})(?![\\w.-])`,
+  "i",
 );
 
 // Drop quoted text, except a quoted path that is itself the redirect target.
@@ -85,7 +92,7 @@ function checkGitStaged() {
     .split(/\r?\n/)
     .map((s) => s.trim().replace(/\\/g, "/"))
     .filter(Boolean);
-  const hit = staged.find((f) => PROTECTED_TARGETS.some((p) => f.endsWith(p)));
+  const hit = staged.find(isProtected);
   if (hit) {
     console.error(`BLOCKED (--git-staged): Protected spec/pre-press file staged (${hit}). Set SPEC_UNLOCK=1 to commit.`);
     process.exit(1);
@@ -119,7 +126,8 @@ if ([payload.cwd, process.env.CLAUDE_PROJECT_DIR, process.cwd()].some(isInsideSt
   process.exit(0);
 }
 
-const isClaude = Boolean(process.env.CLAUDECODE || payload.hook_event_name);
+// CLAUDECODE is inherited by anything started from Claude Code, so an Antigravity-shaped payload outranks it.
+const isClaude = Boolean(payload.hook_event_name || (process.env.CLAUDECODE && !payload.toolCall));
 
 function emitAllow() {
   if (!isClaude) {
@@ -142,13 +150,14 @@ function emitDeny(reason) {
   } else {
     process.stdout.write(JSON.stringify({ decision: "deny", reason }) + "\n");
   }
-  // MUST exit 0 in both IDEs so Antigravity parses JSON deny without crashing!
+  // MUST exit 0 in both IDEs: Antigravity ignores a hook that exits non-zero, so the deny would be lost.
   process.exit(0);
 }
 
-const strings = collectStrings(payload);
 const agArgs = payload?.toolCall?.args || {};
 const ccInput = payload?.tool_input || payload?.parameters || {};
+// Only the tool's own arguments are scanned, so the user's words (lastUserInput) cannot block a call.
+const strings = collectStrings([agArgs, ccInput]);
 const command = [ccInput.command, agArgs.CommandLine].find((v) => typeof v === "string") || "";
 const segments = shellSegments(command, payload.tool_name === "PowerShell");
 
@@ -163,7 +172,8 @@ if (process.env.SINGLE_WRITER_AUTHORIZED !== "1") {
   const unguardedDelete = /\bDELETE\s+FROM\s+[a-zA-Z0-9_."`]+\s*(?:;|$)/i;
   const truthMutation = /\b(?:INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|ALTER\s+TABLE|REPLACE\s+INTO|ATTACH\s+|COPY\s+.*\s+TO)\b/i;
   const touchesTruthDb = /(?:truth_layer[/\\].*\.(?:db|sqlite|sqlite3|duckdb)|(?:research_truth|graph_plane)\.(?:db|duckdb))/i;
-  const fullSerialized = JSON.stringify(payload);
+  // The working directory counts here: a relative .db name may sit inside truth_layer/.
+  const fullSerialized = JSON.stringify([`${payload.cwd}/`, agArgs, ccInput]);
 
   for (const s of strings) {
     if (dropOrTruncate.test(s) || (unguardedDelete.test(s) && !/\bWHERE\b/i.test(s))) {
@@ -183,6 +193,7 @@ if (process.env.SINGLE_WRITER_AUTHORIZED !== "1") {
 // 3. Block unauthorized edits to spec_lock.json or pre-press protected paths (Antigravity + Claude Code)
 if (process.env.SPEC_UNLOCK !== "1") {
   const targetFile =
+    agArgs.Path ||
     agArgs.TargetFile ||
     agArgs.AbsolutePath ||
     ccInput.TargetFile ||
@@ -193,7 +204,7 @@ if (process.env.SPEC_UNLOCK !== "1") {
   // Only a name made entirely of read words counts as a read, so an unknown tool is still refused.
   const READ_TOOL = /^(?:mcp__.*__)?(?:(?:read|view)(?:[_-]?(?:text|media|file|contents?|info|outline))*|get[_-]file[_-](?:info|contents?))$/i;
   const isRead = READ_TOOL.test(String(payload?.toolCall?.name || payload?.tool_name || ""));
-  if (!isRead && PROTECTED_TARGETS.some((p) => norm.endsWith(p))) {
+  if (!isRead && isProtected(norm)) {
     emitDeny(`BLOCKED by pre_tool_guard.mjs: Protected spec/pre-press file (${norm}). Set SPEC_UNLOCK=1 to modify.`);
   }
   for (const segment of segments) {

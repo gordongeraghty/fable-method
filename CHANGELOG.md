@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Performance task example** (fable-orchestrate): a one-page worked example, `references/noise-floor-replay-climbing.md`, of replaying one workload and keeping only the changes that beat the noise. It adds no rule and has not been measured by a trap test.
+- **Antigravity hooks** (`hooks.json`, `.antigravity-plugin/`): the hooks are now named hooks in the shape `agy plugin validate` accepts, and the six skill paths resolve; before this, Antigravity skipped the whole hooks file. The guard reads only the tool's arguments, checks the `Path` argument and matches protected files by whole name in any letter case; it runs only for commands, file edits and MCP tools; the `Stop` gate honours `continuationActive`, lets a cancelled or failed turn end, and no longer treats a `=======` line as a merge conflict. Not confirmed in a live Antigravity session.
 
 ## 1.6.0 (2026-12-25, fork)
 

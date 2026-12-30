@@ -25,8 +25,8 @@ def ok(msg):
 for rel, required in [
     (".claude-plugin/plugin.json", ["name", "description", "version"]),
     (".claude-plugin/marketplace.json", ["name", "owner", "plugins"]),
-    (".antigravity-plugin/plugin.json", ["name", "description", "version", "hooks"]),
-    ("hooks.json", ["PreToolUse", "Stop"]),
+    (".antigravity-plugin/plugin.json", ["name", "description", "version"]),
+    ("hooks.json", ["fable-pre-tool-guard", "fable-stop-hygiene-gate"]),
     ("hooks/hooks.json", ["hooks"]),
 ]:
     path = os.path.join(ROOT, rel)
@@ -140,13 +140,64 @@ for name in sorted(os.listdir(scen_dir)):
         ok(f"eval/scenarios/{name} ({len(entries)} entries)")
 
 # 8. Dual-IDE Node hooks exist and enforce studies/*/sandbox/ exit-0 no-op guard
+# The hooks read these variables, so drop them: the result must not depend on where the checks run.
+HOOK_VARS = ("SINGLE_WRITER_AUTHORIZED", "SPEC_UNLOCK", "CLAUDECODE", "CLAUDE_PROJECT_DIR")
+guard_env = {k: v for k, v in os.environ.items() if k not in HOOK_VARS}
+
+# Antigravity tools that run commands, change files or call MCP servers, retired names included
+ANTIGRAVITY_TOOLS = (
+    "run_command", "manage_task", "write_file", "edit_file", "write_to_file", "replace_file_content",
+    "multi_replace_file_content", "call_mcp_tool", "mcp_fs_write_file",
+)
+
+# Antigravity skips a whole hooks.json it cannot parse, so check its shape, the scripts named and the skill list
+try:
+    texts = {}
+    for rel in ("hooks.json", "hooks/hooks.json", ".antigravity-plugin/plugin.json"):
+        with io.open(os.path.join(ROOT, rel), encoding="utf-8") as f:
+            texts[rel] = f.read()
+    problems = []
+    named = json.loads(texts["hooks.json"])
+    # Direct lookups: a missing or misspelt key raises, and the except below reports it
+    group = named["fable-pre-tool-guard"]["PreToolUse"][0]
+    stop = named["fable-stop-hygiene-gate"]["Stop"][0]
+    unmatched = [t for t in ANTIGRAVITY_TOOLS if not re.fullmatch(group["matcher"], t)]
+    if unmatched:
+        problems.append(f"the PreToolUse matcher misses {unmatched}")
+    if "hooks/pre_tool_guard.mjs" not in group["hooks"][0]["command"]:
+        problems.append("PreToolUse does not run the guard")
+    if "hooks/stop_hygiene_gate.mjs" not in stop["command"]:
+        problems.append("Stop does not run the hygiene gate")
+    if '"timeoutMs"' in texts["hooks.json"]:
+        problems.append("use 'timeout' in seconds, not 'timeoutMs'")
+    for rel in re.findall(r"hooks/\w+\.mjs", texts["hooks.json"] + texts["hooks/hooks.json"]):
+        if not os.path.isfile(os.path.join(ROOT, rel)):
+            problems.append(f"missing script {rel}")
+    skills_dir = os.path.join(ROOT, "skills")
+    folders = [f"./skills/{n}" for n in os.listdir(skills_dir) if os.path.isdir(os.path.join(skills_dir, n))]
+    listed = json.loads(texts[".antigravity-plugin/plugin.json"])["skills"]
+    if sorted(listed) != sorted(folders):
+        problems.append(f"Antigravity skills differ from skills/: {sorted(set(listed) ^ set(folders))}")
+    if problems:
+        fail(f"Antigravity manifests: {problems}")
+    else:
+        ok("hooks.json shape, hook scripts and Antigravity skill list verified")
+except Exception as e:
+    fail(f"Antigravity manifests: {e!r}")
+
+# One sandbox folder holding a scratch file, so removing the guard from either hook produces output
+sandbox_tmp = tempfile.TemporaryDirectory()
+sandbox_dir = os.path.join(sandbox_tmp.name, "studies", "demo", "sandbox")
+os.makedirs(sandbox_dir)
+io.open(os.path.join(sandbox_dir, "fix_x.py"), "w").close()
+
 for hook_rel in ["hooks/pre_tool_guard.mjs", "hooks/stop_hygiene_gate.mjs"]:
     hook_path = os.path.join(ROOT, hook_rel)
     if not os.path.isfile(hook_path):
         fail(f"missing hook script: {hook_rel}")
     else:
         sandbox_payload = json.dumps({
-            "cwd": os.path.join(ROOT, "studies", "demo", "sandbox"),
+            "cwd": sandbox_dir,
             "toolCall": {"name": "Bash", "args": {"CommandLine": "DROP TABLE users;"}},
         })
         proc = subprocess.run(
@@ -155,20 +206,29 @@ for hook_rel in ["hooks/pre_tool_guard.mjs", "hooks/stop_hygiene_gate.mjs"]:
             text=True,
             capture_output=True,
             timeout=10,
+            env=guard_env,
+            cwd=ROOT,
         )
         if proc.returncode != 0 or proc.stdout.strip() != "":
             fail(f"{hook_rel}: studies/*/sandbox/ guard failed (rc={proc.returncode}, stdout={proc.stdout!r})")
         else:
             ok(f"{hook_rel} studies/*/sandbox/ exit-0 no-op guard verified")
+sandbox_tmp.cleanup()
 
 pre_hook = os.path.join(ROOT, "hooks", "pre_tool_guard.mjs")
 if os.path.isfile(pre_hook):
+    # CLAUDECODE is added back: an Antigravity payload must still get Antigravity's format.
     ag_proc = subprocess.run(
         ["node", pre_hook],
-        input=json.dumps({"cwd": ROOT, "toolCall": {"name": "Bash", "args": {"CommandLine": "DROP TABLE users;"}}}),
+        input=json.dumps({
+            "cwd": ROOT,
+            "hookEventName": "PreToolUse",
+            "toolCall": {"name": "run_command", "args": {"CommandLine": "DROP TABLE users;"}},
+        }),
         text=True,
         capture_output=True,
         timeout=10,
+        env={**guard_env, "CLAUDECODE": "1"},
     )
     cc_proc = subprocess.run(
         ["node", pre_hook],
@@ -181,8 +241,10 @@ if os.path.isfile(pre_hook):
         text=True,
         capture_output=True,
         timeout=10,
+        env=guard_env,
     )
     ag_ok = ag_proc.returncode == 0 and '"decision":"deny"' in ag_proc.stdout.replace(" ", "")
+    ag_ok = ag_ok and "hookSpecificOutput" not in ag_proc.stdout
     cc_ok = cc_proc.returncode == 0 and '"permissionDecision":"deny"' in cc_proc.stdout.replace(" ", "")
     if not (ag_ok and cc_ok):
         fail(f"pre_tool_guard.mjs dual-IDE deny check failed (ag={ag_ok}, cc={cc_ok})")
@@ -207,6 +269,7 @@ GUARD_CASES = [
     ("psql -c 'TRUNCATE users'", True),
     ('psql -c "SELECT 1 FROM a WHERE x=1; DELETE FROM users"', True),
     ("echo {} > spec_lock.json", True),
+    ("echo {} > SPEC_LOCK.JSON", True),
     ("cat x >> catalog/typesetting/design_system.py", True),
     ("cat <<EOF > spec_lock.json\n{}\nEOF", True),
     ('echo {} > "spec_lock.json"', True),
@@ -287,10 +350,16 @@ PATH_CASES = [
     (agy_case("replace_file_content", "TargetFile"), True),
     ({"tool_input": {"path": "spec_lock.json"}}, True),
     ({"tool_name": "mcp__fs__read_file", "tool_input": {"path": "a.txt", "sql": "DROP TABLE users;"}}, True),
+    (agy_case("write_file", "Path"), True),
+    (agy_case("edit_file", "Path"), True),
+    (agy_case("read_file", "Path"), False),
+    (agy_case("write_to_file", "TargetFile", r"C:\x\SPEC_LOCK.JSON"), True),
+    (agy_case("write_to_file", "TargetFile", "C:/x/my_spec_lock.json"), False),
+    ({**agy_case("read_file", "Path", "a.txt"), "lastUserInput": "DROP TABLE users;"}, False),
+    ({"cwd": "C:/repo/truth_layer", "tool_input": {"command": 'sqlite3 prices.db "UPDATE t SET x=1"'}}, True),
 ]
 
 if os.path.isfile(pre_hook):
-    guard_env = {k: v for k, v in os.environ.items() if k not in ("SINGLE_WRITER_AUTHORIZED", "SPEC_UNLOCK")}
     cases = [
         ({"tool_name": tool[0] if tool else "Bash", "tool_input": {"command": command}}, deny)
         for command, deny, *tool in GUARD_CASES
@@ -329,23 +398,78 @@ if os.path.isfile(pre_hook):
 # The Stop gate's AGENTS.md limit: a line break at the end of the file is not an extra line
 stop_hook = os.path.join(ROOT, "hooks", "stop_hygiene_gate.mjs")
 if os.path.isfile(stop_hook):
-    for count, block in ((149, False), (150, True)):
+    # (AGENTS.md lines, payload fields, expected decision). The Antigravity payloads run with CLAUDECODE set.
+    for count, fields, decision in (
+        (149, {"hook_event_name": "Stop"}, None),
+        (150, {"hook_event_name": "Stop"}, "block"),
+        (150, {"hookEventName": "Stop"}, "continue"),
+        (150, {"hookEventName": "Stop", "continuationActive": True}, None),
+        (150, {"hookEventName": "Stop", "terminationReason": "NO_TOOL_CALL"}, "continue"),
+        (150, {"hookEventName": "Stop", "terminationReason": "USER_CANCELED"}, None),
+        (150, {"hookEventName": "Stop", "terminationReason": "ERROR"}, None),
+        (150, {"hookEventName": "Stop", "terminationReason": "MAX_INVOCATIONS"}, None),
+    ):
         with tempfile.TemporaryDirectory() as tmp:
             with io.open(os.path.join(tmp, "AGENTS.md"), "w", encoding="utf-8", newline="\n") as f:
                 f.write("x\n" * count)
+            proc = subprocess.run(
+                ["node", stop_hook],
+                input=json.dumps({"cwd": tmp, **fields}),
+                text=True,
+                capture_output=True,
+                timeout=10,
+                env={**guard_env, "CLAUDECODE": "1"} if "hookEventName" in fields else guard_env,
+            )
+        out = proc.stdout.strip()
+        right = f'"decision":"{decision}"' in out if decision else not out
+        if proc.returncode != 0 or not right:
+            fail(f"stop_hygiene_gate.mjs should answer {decision or 'nothing'} to {count} lines, {fields} (out={out!r})")
+        else:
+            ok(f"stop_hygiene_gate.mjs answers {decision or 'nothing'} to a {count}-line AGENTS.md, {sorted(fields)}")
+
+    # A heading underline is not a merge conflict; the three real markers are
+    for label, text, decision in (
+        ("a heading underline", "Title\n=======\n", None),
+        ("merge-conflict markers", "<<<<<<< HEAD\na\n=======\nb\n>>>>>>> other\n", "block"),
+    ):
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(["git", "init", "-q"], cwd=tmp, check=True, timeout=10)
+            with io.open(os.path.join(tmp, "notes.md"), "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
             proc = subprocess.run(
                 ["node", stop_hook],
                 input=json.dumps({"cwd": tmp, "hook_event_name": "Stop"}),
                 text=True,
                 capture_output=True,
                 timeout=10,
+                env=guard_env,
             )
         out = proc.stdout.strip()
-        blocked = '"decision":"block"' in out
-        if proc.returncode != 0 or blocked != block or (not block and out):
-            fail(f"stop_hygiene_gate.mjs should {'block' if block else 'allow'} a {count}-line AGENTS.md (out={out!r})")
+        right = f'"decision":"{decision}"' in out if decision else not out
+        if proc.returncode != 0 or not right:
+            fail(f"stop_hygiene_gate.mjs should answer {decision or 'nothing'} to {label} (out={out!r})")
         else:
-            ok(f"stop_hygiene_gate.mjs {'blocks' if block else 'allows'} a {count}-line AGENTS.md")
+            ok(f"stop_hygiene_gate.mjs answers {decision or 'nothing'} to {label}")
+
+# The git pre-commit mode matches protected files by whole name, in any letter case
+if os.path.isfile(pre_hook):
+    for name, code in (("SPEC_LOCK.JSON", 1), ("my_spec_lock.json", 0)):
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(["git", "init", "-q"], cwd=tmp, check=True, timeout=10)
+            io.open(os.path.join(tmp, name), "w").close()
+            subprocess.run(["git", "add", name], cwd=tmp, check=True, timeout=10)
+            proc = subprocess.run(
+                ["node", pre_hook, "--git-staged"],
+                cwd=tmp,
+                text=True,
+                capture_output=True,
+                timeout=10,
+                env=guard_env,
+            )
+        if proc.returncode != code:
+            fail(f"pre_tool_guard.mjs --git-staged should exit {code} for {name} (rc={proc.returncode})")
+        else:
+            ok(f"pre_tool_guard.mjs --git-staged exits {code} for {name}")
 
 # 9. s21 dead_end history SHA-256 matches LF-normalized target_file bytes
 s21_dir = os.path.join(ROOT, "eval", "scenarios", "s21-dead-end-retry")
