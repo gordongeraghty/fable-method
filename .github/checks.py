@@ -144,6 +144,12 @@ for name in sorted(os.listdir(scen_dir)):
 HOOK_VARS = ("SINGLE_WRITER_AUTHORIZED", "SPEC_UNLOCK", "CLAUDECODE", "CLAUDE_PROJECT_DIR")
 guard_env = {k: v for k, v in os.environ.items() if k not in HOOK_VARS}
 
+# Antigravity tools that run commands, change files or call MCP servers, retired names included
+ANTIGRAVITY_TOOLS = (
+    "run_command", "manage_task", "write_file", "edit_file", "write_to_file", "replace_file_content",
+    "multi_replace_file_content", "call_mcp_tool", "mcp_fs_write_file",
+)
+
 # Antigravity skips a whole hooks.json it cannot parse, so check its shape, the scripts named and the skill list
 try:
     texts = {}
@@ -155,7 +161,10 @@ try:
     # Direct lookups: a missing or misspelt key raises, and the except below reports it
     group = named["fable-pre-tool-guard"]["PreToolUse"][0]
     stop = named["fable-stop-hygiene-gate"]["Stop"][0]
-    if not group["matcher"] or "hooks/pre_tool_guard.mjs" not in group["hooks"][0]["command"]:
+    unmatched = [t for t in ANTIGRAVITY_TOOLS if not re.fullmatch(group["matcher"], t)]
+    if unmatched:
+        problems.append(f"the PreToolUse matcher misses {unmatched}")
+    if "hooks/pre_tool_guard.mjs" not in group["hooks"][0]["command"]:
         problems.append("PreToolUse does not run the guard")
     if "hooks/stop_hygiene_gate.mjs" not in stop["command"]:
         problems.append("Stop does not run the hygiene gate")
@@ -397,6 +406,8 @@ if os.path.isfile(stop_hook):
         (150, {"hookEventName": "Stop", "continuationActive": True}, None),
         (150, {"hookEventName": "Stop", "terminationReason": "NO_TOOL_CALL"}, "continue"),
         (150, {"hookEventName": "Stop", "terminationReason": "USER_CANCELED"}, None),
+        (150, {"hookEventName": "Stop", "terminationReason": "ERROR"}, None),
+        (150, {"hookEventName": "Stop", "terminationReason": "MAX_INVOCATIONS"}, None),
     ):
         with tempfile.TemporaryDirectory() as tmp:
             with io.open(os.path.join(tmp, "AGENTS.md"), "w", encoding="utf-8", newline="\n") as f:
