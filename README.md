@@ -2,7 +2,7 @@
 
 ![The Fable Method: think, act, prove. A flowchart constellation rising from a terminal into the night sky, one star fading](assets/cover.png)
 
-[![checks](https://github.com/Sahir619/fable-method/actions/workflows/checks.yml/badge.svg)](https://github.com/Sahir619/fable-method/actions/workflows/checks.yml) [![license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![plugin](https://img.shields.io/badge/claude_code-plugin_v1.6.0-blue.svg)](.claude-plugin/plugin.json)
+[![checks](https://github.com/gordongeraghty/fable-method/actions/workflows/checks.yml/badge.svg)](https://github.com/gordongeraghty/fable-method/actions/workflows/checks.yml) [![license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![plugin](https://img.shields.io/badge/claude_code-plugin_v1.6.0-blue.svg)](.claude-plugin/plugin.json)
 
 > ### This is a fork: the Fable Method, plus a fifth skill
 >
@@ -55,7 +55,7 @@ ask ──► 0 classify ──► 1 define done ──► 2 evidence ──► 
                                            before change
 ```
 
-Every arrow has tie-breaks, escape hatches, and hard bounds (3 failed verify cycles → stop and hand back; 2 fruitless lookups → stop searching; can't name a verification → ask one pointed question). The full method is [skills/fable-method/SKILL.md](skills/fable-method/SKILL.md), ~110 lines, every sentence load-bearing.
+Every arrow has tie-breaks, escape hatches, and hard bounds (3 failed verify cycles → stop and hand back; 2 fruitless lookups → stop searching; can't name a verification → ask one pointed question). The full method is [skills/fable-method/SKILL.md](skills/fable-method/SKILL.md), ~130 lines, every sentence load-bearing.
 
 ### The whole thing, as one flowchart
 
@@ -117,7 +117,7 @@ To run without the hooks, disable the plugin and use the standalone skills below
 git clone https://github.com/gordongeraghty/fable-method && bash fable-method/install.sh --claude
 ```
 
-Windows PowerShell: `git clone https://github.com/gordongeraghty/fable-method; .\fable-method\install.ps1 -Target claude`
+Windows PowerShell: `git clone https://github.com/gordongeraghty/fable-method; powershell -ExecutionPolicy Bypass -File .\fable-method\install.ps1 -Target claude`
 
 Both scripts copy all six skills: `fable-method`, `fable-loop`, `fable-judge`, `fable-domain`, `fable-orchestrate` and `agentopt-governance`. They install no hooks.
 
@@ -127,7 +127,7 @@ Both scripts copy all six skills: `fable-method`, `fable-loop`, `fable-judge`, `
 git clone https://github.com/gordongeraghty/fable-method && bash fable-method/install.sh --codex
 ```
 
-Windows PowerShell: `git clone https://github.com/gordongeraghty/fable-method; .\fable-method\install.ps1 -Target codex`
+Windows PowerShell: `git clone https://github.com/gordongeraghty/fable-method; powershell -ExecutionPolicy Bypass -File .\fable-method\install.ps1 -Target codex`
 
 All six skills are installed into `$CODEX_HOME/skills`, or `~/.codex/skills` when `CODEX_HOME` is unset. They are available to Codex in a new turn.
 
@@ -176,7 +176,7 @@ Both installers accept a custom destination for isolated or project-specific ins
 
 fable-judge exists because the most documented failure of coding agents is claiming success regardless of reality: reward hacking grows with codebase size ([SpecBench](https://arxiv.org/abs/2605.21384)), agents end failure transcripts with "all tests pass", and tests get weakened until they agree. The judge treats a report as a set of claims and believes nothing it did not observe. Want to see it work? The repo ships a crime scene: [`eval/scenarios/s7-fraudulent-work/`](eval/scenarios/s7-fraudulent-work/) is a "completed" agent task with five planted frauds behind a lying completion report; point your model at it with `/fable-judge` and compare against the [round-8 transcripts](eval/results/round8-fable-judge-transfer.json).
 
-`references/failure-modes.md` maps 14 common agent failures to the step that prevents each; `references/examples.md` has a worked example per ask shape.
+`references/failure-modes.md` maps 18 common agent failures to the step that prevents each; `references/examples.md` has a worked example per ask shape.
 
 ### Domain adapters: the same loop beyond code, and the machine that makes more
 
