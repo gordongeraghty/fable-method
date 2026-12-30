@@ -1,7 +1,8 @@
 // A/B eval for fable-method, as a Claude Code Workflow script.
 // Setup before running:
 //   1. Set BASE to a scratch directory.
-//   2. Copy each scenario from eval/scenarios/ to ${BASE}/pristine/<id>.
+//   2. Copy each scenario from eval/scenarios/ to ${BASE}/pristine/<id>, leaving out
+//      GROUND-TRUTH.md (the answer sheet: the agent under test must not see it).
 //   3. For every entry in RUNS, copy the scenario's pristine dir to ${BASE}/runs/<run>.
 //   4. Set SKILL to the path of the SKILL.md being tested.
 // Then invoke the Workflow tool with this script.

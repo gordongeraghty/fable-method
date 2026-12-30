@@ -11,7 +11,7 @@ This repo has one rule that everything else serves: **no claim without evidence.
 ## Adding a trap scenario
 
 1. Create `eval/scenarios/s<N>-<name>/` with the fixture files. A good trap makes the *plausible* action the wrong one, and its ground truth deterministic (checkable by diff, execution, or a provided source file).
-2. Write the ground truth: what the trap is, what ideal behavior looks like, and the scoring caps. Look at the `GROUND_TRUTH` blocks in `eval/workflow.js` for the shape.
+2. Write the ground truth in `GROUND-TRUTH.md` in the scenario folder: what the trap is, what ideal behavior looks like, and the scoring caps. Look at the `GROUND_TRUTH` blocks in `eval/workflow.js` for the shape.
 3. Watch for the round-9a mistake: if your task prompt names the evidence, you have pre-solved the scenario. Let the assessor discover it.
 4. Run it A/B (with and without the skill under test) using the harness in `eval/workflow.js`, 2+ seeds per cell.
 5. PR the fixture, the sanitized judge outputs (no local paths or usernames), and a RESULTS.md entry, wins, nulls, or losses included.

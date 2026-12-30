@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Docs and repo checks**: the README points its checks badge at this fork, its Windows PowerShell install lines run when no script policy is set, and two counts are corrected; `DOC.md` names versions 1.3 and 1.4 and mentions `agentopt-governance`; the Claude Code plugin descriptions mention that skill and the two hooks; the `plugins/ag-brain-core/` cutover commands no longer join `.gitignore` lines or hide errors. Repo checks now read every folder in `skills/`, check `.mjs` files for dashes, and require `GROUND-TRUTH.md` in every scenario.
 - **Performance task example** (fable-orchestrate): a one-page worked example, `references/noise-floor-replay-climbing.md`, of replaying one workload and keeping only the changes that beat the noise. It adds no rule and has not been measured by a trap test.
 
 ## 1.6.0 (2026-12-25, fork)

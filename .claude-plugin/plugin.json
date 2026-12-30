@@ -1,6 +1,6 @@
 {
   "name": "fable",
-  "description": "The Fable Workflow: how Claude Fable 5 worked, distilled into five skills any model can run. Think (fable-method), act (fable-loop), prove (fable-judge), grow (fable-domain), direct (fable-orchestrate). Evidence-backed: ships its own eval, failures included.",
+  "description": "The Fable Workflow: how Claude Fable 5 worked, distilled into five skills any model can run. Think (fable-method), act (fable-loop), prove (fable-judge), grow (fable-domain), direct (fable-orchestrate). Evidence-backed: ships its own eval, failures included. The plugin also has agentopt-governance and two hooks that can block work.",
   "version": "1.6.0",
   "hooks": "./hooks/hooks.json",
   "author": {

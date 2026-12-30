@@ -12,7 +12,9 @@ Drop-in, cross-platform (Windows NTFS + WSL2 Linux + macOS) hub assets packaged 
 
 ```powershell
 # PowerShell (Windows NTFS)
+# The next line replaces CLAUDE.md: move its content into AGENTS.md first
 "@AGENTS.md" | Set-Content -Encoding utf8 CLAUDE.md
+Add-Content .gitignore ""
 Get-Content path\to\fable-method\plugins\ag-brain-core\gitignore.ai-brain-v2.snippet | Add-Content .gitignore
-git rm --cached -f .wolf/memory.md .wolf/hooks/_session.json token-ledger.json 2>$null
+git rm --cached -f --ignore-unmatch .wolf/memory.md .wolf/hooks/_session.json token-ledger.json .wolf/token-ledger.json
 ```

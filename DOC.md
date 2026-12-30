@@ -2,7 +2,7 @@
 
 A plain-language companion to the skills. If the README sells it and `SKILL.md`
 specifies it, this file *explains* it: what the thing is, how it flows, what
-changed from the version on `main`, why the new version is better, and why any
+changed from 1.3 to 1.4, why the new version is better, and why any
 of it helps your work.
 
 ## What the skill actually is
@@ -37,6 +37,9 @@ Five skills, one idea:
 Every rule exists because a test failed without it. The whole `eval/` directory
 is the receipts, wins and failures both.
 
+This fork also ships `agentopt-governance`, a set of rules for writing skills,
+tuning evaluators, promoting playbooks and sharing hooks across repositories.
+
 ## The flow, end to end
 
 ```mermaid
@@ -63,11 +66,11 @@ flowchart TD
 The seven detailed charts live in
 [`skills/fable-method/references/flowcharts.md`](skills/fable-method/references/flowcharts.md).
 
-## What changed from the version on `main` (1.3 to 1.4)
+## What changed from 1.3 to 1.4
 
 This is the v1.3-to-v1.4 delta, and why each piece exists.
 
-| Area | 1.3 (on `main`) | 1.4 (this version) | Why it is better |
+| Area | 1.3 | 1.4 | Why it is better |
 |---|---|---|---|
 | **Routing** | The loop starts and runs on every non-trivial task. | A **fit gate** runs first and routes: loop, research, make-a-skill, or an honest "this is a guess". | 1.3 ran its rigor machinery even on problems it could not help (pure judgment), which produced *fake* rigor. The gate makes the method admit its own edge instead of wearing a costume. |
 | **Completeness** | Fix the reported bug; nothing forced a search for copies. | A **twin check**: after any fix, search the project for the same pattern and write a `TWINS:` line. | Measured: on a 5-copy bug the cheap model fixed 1 of 5 in six straight runs under 1.3. With the twin check it swept all 5. A real, evidenced gain, not a claim. |

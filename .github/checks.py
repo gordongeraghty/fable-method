@@ -59,14 +59,8 @@ except Exception as e:
     fail(f"version check: {e}")
 
 # 3. All skills exist with frontmatter name + description and Codex metadata
-for skill in [
-    "fable-method",
-    "fable-loop",
-    "fable-judge",
-    "fable-domain",
-    "fable-orchestrate",
-    "agentopt-governance",
-]:
+skills_dir = os.path.join(ROOT, "skills")
+for skill in sorted(n for n in os.listdir(skills_dir) if os.path.isdir(os.path.join(skills_dir, n))):
     path = os.path.join(ROOT, "skills", skill, "SKILL.md")
     try:
         with io.open(path, encoding="utf-8") as f:
@@ -117,7 +111,7 @@ count = 0
 for root, dirs, files in os.walk(ROOT):
     dirs[:] = [d for d in dirs if d not in (".git",)]
     for f in files:
-        if not f.endswith((".md", ".js", ".json", ".py", ".sh", ".ps1", ".yml", ".yaml", ".csv")):
+        if not f.endswith((".md", ".js", ".mjs", ".json", ".py", ".sh", ".ps1", ".yml", ".yaml", ".csv")):
             continue
         p = os.path.join(root, f)
         try:
@@ -130,12 +124,12 @@ for root, dirs, files in os.walk(ROOT):
 if count == 0:
     ok("no em/en dashes anywhere")
 
-# 7. Every scenario directory is non-empty
+# 7. Every scenario directory has its answer sheet
 scen_dir = os.path.join(ROOT, "eval", "scenarios")
 for name in sorted(os.listdir(scen_dir)):
     entries = os.listdir(os.path.join(scen_dir, name))
-    if not entries:
-        fail(f"eval/scenarios/{name} is empty")
+    if "GROUND-TRUTH.md" not in entries:
+        fail(f"eval/scenarios/{name}: missing GROUND-TRUTH.md")
     else:
         ok(f"eval/scenarios/{name} ({len(entries)} entries)")
 
