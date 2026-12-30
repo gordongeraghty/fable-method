@@ -58,7 +58,7 @@ try:
 except Exception as e:
     fail(f"version check: {e}")
 
-# 3. All skills exist with frontmatter name + description and Codex metadata
+# 3. Every folder in skills/ has frontmatter name + description and Codex metadata
 skills_dir = os.path.join(ROOT, "skills")
 for skill in sorted(n for n in os.listdir(skills_dir) if os.path.isdir(os.path.join(skills_dir, n))):
     path = os.path.join(ROOT, "skills", skill, "SKILL.md")
