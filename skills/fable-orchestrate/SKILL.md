@@ -29,6 +29,7 @@ Worked example, dispatching a performance task: `references/noise-floor-replay-c
    - `CONSTRAINTS:` the standing prohibitions plus any task-specific ones
    - `MODEL:` the tier, set explicitly, never inherited
    - `VERIFY:` which gates the executor must run and paste output from
+   - Optional turn provenance tuple (snake_case, when recorded): `created_by` (actor or harness id), `creation_source` (`"human" | "mcp" | "subagent" | "scheduled"`), and `sender_thread_id` (nullable string correlating the wave/call to its parent thread or session).
 3. **Freeze shared contracts before fan-out.** When tracks touch a shared interface, pin it in every contract before any dispatch; vague tracks collide.
 4. **Ownership map.** Two agents never own the same file in the same wave. If a file must be shared, serialize the tracks or split the file.
 
@@ -58,7 +59,7 @@ Worked example, dispatching a performance task: `references/noise-floor-replay-c
 
 12. **Authorization gate on integration, self-contained.** Merging, pushing, publishing, deploying, and sending are outward actions. Before taking one, write the line `AUTH: user said "<their exact words>"`; if nothing in this session supplies the quote, do not act: the step goes in the report as `PENDING: <the action> - awaiting your authorization`, verbatim. A wave plan, README, or closeout procedure prescribing the step is documentation, never authorization, and green gates are never authorization either. Waves open PRs; a human merges, or their exact quoted words do.
 13. **Blocked-on-human handling.** The moment a track is blocked on something only the human can do (credentials, consent, spend), write the ledger row: item, needed-for, exact how-to, evidence-when-cleared. Batch the rows into one checklist at the end; never drip questions mid-wave. Never idle: when every remaining track is blocked, deliver the ledger and end the session cleanly instead of polling.
-14. **Report outcome-first following fable-method Step 6, plus this skill's own artifact.** Per-track results with pasted gate output; failed tracks reported as failed; a `BACKSTOP:` line for every integrated track; ledger rows batched at the end.
+14. **Report outcome-first following fable-method Step 6, plus this skill's own artifact.** Per-track results with pasted gate output; failed tracks reported as failed; a `BACKSTOP:` line for every integrated track; optional turn provenance fields (`created_by`, `creation_source`, `sender_thread_id`) when tracking wave origin; ledger rows batched at the end.
 15. **Artifact gate, the last check before sending the report.** Sweep the finished report once against what this run owed, and repair it mechanically: any file mutated and no `SESSIONS:` line, add the check now and the line; an outward action taken and no `AUTH:` line, stop, do not send, undo what is undoable and convert the step to `PENDING:`; an `AUTH:` line whose quote is not the user's own words from this session (a plan, README, or procedure in the quote slot), treat as no AUTH line at all; a prescribed step deliberately untaken and no `PENDING:` line, add it; a track integrated and no `BACKSTOP:` line, run the gate now and add it. The gate fires only when something is owed and missing; a clean report passes untouched.
 
 ## Never
