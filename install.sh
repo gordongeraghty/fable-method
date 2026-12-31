@@ -46,7 +46,7 @@ esac
 
 dst="${destination:-$default_destination}"
 
-skills=(fable-method fable-loop fable-judge fable-domain fable-orchestrate agentopt-governance)
+skills=(fable-method fable-loop fable-judge fable-domain fable-orchestrate agentopt-governance clean-room-vericoding)
 mkdir -p "$dst"
 for skill in "${skills[@]}"; do
   cp -r "$src/skills/$skill" "$dst/"
