@@ -521,6 +521,72 @@ try:
 except Exception as e:
     fail(f"s23 trap check: {e}")
 
+# 11. clean-room-vericoding skill SHA-256 parity gate (manifest + optional sibling fusion-bridge)
+crv_dir = os.path.join(ROOT, "skills", "clean-room-vericoding")
+crv_manifest_path = os.path.join(crv_dir, "parity_manifest.json")
+try:
+    with io.open(crv_manifest_path, encoding="utf-8") as f:
+        crv_manifest = json.load(f)
+    crv_files = crv_manifest.get("files", {})
+    if crv_manifest.get("schema") != "skill-parity-manifest.v1" or not crv_files:
+        fail("clean-room-vericoding/parity_manifest.json: invalid schema or empty files map")
+    else:
+        crv_errors = []
+        for rel_path, expected_hash in sorted(crv_files.items()):
+            local_file = os.path.join(crv_dir, rel_path)
+            if not os.path.isfile(local_file):
+                crv_errors.append(f"missing local {rel_path}")
+                continue
+            with io.open(local_file, "rb") as fh:
+                actual_hash = hashlib.sha256(fh.read().replace(b"\r\n", b"\n")).hexdigest()
+            if actual_hash != expected_hash:
+                crv_errors.append(f"manifest drift in {rel_path}: expected={expected_hash} actual={actual_hash}")
+
+        sibling_candidates = []
+        env_fb_root = os.environ.get("FUSION_BRIDGE_ROOT", "").strip()
+        if env_fb_root:
+            sibling_candidates.append(os.path.join(env_fb_root, "skills", "clean-room-vericoding"))
+        sibling_candidates.append(os.path.join(os.path.dirname(ROOT), "fusion-bridge", "skills", "clean-room-vericoding"))
+        sibling_candidates.append(os.path.join("C:\\GitHub", "fusion-bridge", "skills", "clean-room-vericoding"))
+        sibling_crv = next((p for p in sibling_candidates if os.path.isdir(p)), None)
+        if sibling_crv:
+            for rel_path, expected_hash in sorted(crv_files.items()):
+                sib_file = os.path.join(sibling_crv, rel_path)
+                if not os.path.isfile(sib_file):
+                    crv_errors.append(f"missing sibling {rel_path} in {sibling_crv}")
+                    continue
+                with io.open(sib_file, "rb") as fh:
+                    sib_hash = hashlib.sha256(fh.read().replace(b"\r\n", b"\n")).hexdigest()
+                if sib_hash != expected_hash:
+                    crv_errors.append(f"sibling drift in {rel_path}: expected={expected_hash} sibling={sib_hash}")
+        if crv_errors:
+            fail(f"clean-room-vericoding parity gate failed: {'; '.join(crv_errors)}")
+        else:
+            note = f" + sibling {sibling_crv}" if sibling_crv else " (manifest only)"
+            ok(f"clean-room-vericoding SHA-256 parity verified ({len(crv_files)} files{note})")
+except Exception as e:
+    fail(f"clean-room-vericoding parity gate: {e}")
+
+# 12. Deterministic replay-fixture recorder self-test
+recorder_path = os.path.join(ROOT, "scripts", "record_replay_fixture.mjs")
+try:
+    if not os.path.isfile(recorder_path):
+        fail("scripts/record_replay_fixture.mjs missing")
+    else:
+        rec_proc = subprocess.run(
+            ["node", recorder_path, "--self-test"],
+            cwd=ROOT,
+            text=True,
+            capture_output=True,
+            timeout=10,
+        )
+        if rec_proc.returncode != 0 or "SELF_TEST_OK" not in rec_proc.stdout:
+            fail(f"record_replay_fixture.mjs --self-test failed (rc={rec_proc.returncode}, out={rec_proc.stdout!r}, err={rec_proc.stderr!r})")
+        else:
+            ok("scripts/record_replay_fixture.mjs --self-test passed (SELF_TEST_OK)")
+except Exception as e:
+    fail(f"record_replay_fixture.mjs check: {e}")
+
 print()
 if failures:
     print(f"{len(failures)} check(s) failed")
