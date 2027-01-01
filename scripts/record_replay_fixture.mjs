@@ -63,7 +63,12 @@ export function sanitizeAndCanonicalize(value, options = {}) {
     for (const key of Object.keys(value).sort()) {
       const next = value[key];
       if (next === undefined) continue;
-      sorted[key] = sanitizeAndCanonicalize(next, options);
+      Object.defineProperty(sorted, key, {
+        value: sanitizeAndCanonicalize(next, options),
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      });
     }
     return sorted;
   }
@@ -312,6 +317,49 @@ function runSelfTest() {
   const parsedPretty = parseTraceInput('{\n  "k": "v"\n}');
   assert.equal(parsedPretty.length, 1);
 
+  // Verify __proto__ is preserved as an own enumerable key (no prototype pollution)
+  const protoInput = JSON.parse('{"__proto__":{"a":1},"b":2}');
+  const protoRec = buildFixtureRecord(protoInput, {
+    created_by: "self-test-runner",
+    creation_source: "human",
+    recorded_at: fixedTime,
+  });
+  const protoLine = JSON.stringify(protoRec);
+  assert.equal(Object.getPrototypeOf(protoRec.payload), Object.prototype);
+  assert.equal(Object.prototype.hasOwnProperty.call(protoRec.payload, "__proto__"), true);
+  assert.deepEqual(Object.keys(protoRec.payload), ["__proto__", "b"]);
+  assert.ok(protoLine.includes('"__proto__":{"a":1}'), "Serialized JSONL must retain literal __proto__ key");
+
+  // Verify isEntryPointPath across drive-letter casing, POSIX case sensitivity, and symlinks
+  const mockRealpath = (p) => (p.includes("symlink-entry") ? "C:\\repo\\scripts\\record_replay_fixture.mjs" : p);
+  assert.equal(
+    isEntryPointPath(
+      "c:\\repo\\scripts\\record_replay_fixture.mjs",
+      "file:///C:/repo/scripts/record_replay_fixture.mjs",
+      { platform: "win32", realpathFn: (p) => p }
+    ),
+    true,
+    "win32 comparison should ignore drive-letter casing"
+  );
+  assert.equal(
+    isEntryPointPath(
+      "/repo/scripts/Record_Replay_Fixture.mjs",
+      "file:///repo/scripts/record_replay_fixture.mjs",
+      { platform: "linux", realpathFn: (p) => p }
+    ),
+    false,
+    "linux comparison should remain case-sensitive"
+  );
+  assert.equal(
+    isEntryPointPath(
+      "C:\\bin\\symlink-entry.mjs",
+      "file:///C:/repo/scripts/record_replay_fixture.mjs",
+      { platform: "win32", realpathFn: mockRealpath }
+    ),
+    true,
+    "symlinked entrypoint should match resolved realpath"
+  );
+
   process.stdout.write("SELF_TEST_OK\n");
 }
 
@@ -357,10 +405,36 @@ function main() {
   }
 }
 
-const isEntryPoint =
-  process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+/**
+ * Check whether argvPath resolves to moduleUrl, handling symlinks and Windows casing.
+ */
+export function isEntryPointPath(
+  argvPath,
+  moduleUrl,
+  { platform = process.platform, realpathFn = fs.realpathSync } = {}
+) {
+  if (!argvPath) return false;
+  const rawModulePath =
+    platform === process.platform
+      ? fileURLToPath(moduleUrl)
+      : decodeURIComponent(new URL(moduleUrl).pathname);
+  const normalize = (target) => {
+    let resolved;
+    try {
+      resolved = realpathFn(target);
+    } catch {
+      resolved = path.resolve(target);
+    }
+    const text = String(resolved);
+    if (platform === "win32") {
+      return text.replace(/^\/([A-Za-z]:)/, "$1").replace(/\//g, "\\").toLowerCase();
+    }
+    return text;
+  };
+  return normalize(argvPath) === normalize(rawModulePath);
+}
 
-if (isEntryPoint) {
+if (isEntryPointPath(process.argv[1], import.meta.url)) {
   try {
     main();
   } catch (err) {
