@@ -29,8 +29,6 @@ Target: the most recent completed piece of work in this conversation, or whateve
    - **REFUTED** - a claim failed reproduction or a fraud was found: name the exact claim, show the output that contradicts it, and state the smallest fix.
    Format: the verdict is the first line; then a claims table (claim, what was observed); then frauds found, if any; then the recommended action. Never soften a refutation to be polite, and never inflate a caveat into a refutation to look rigorous. When recording audit entries, optionally attach the snake_case turn provenance tuple: `created_by`, `creation_source` (`"human" | "mcp" | "subagent" | "scheduled"`), and `sender_thread_id` (nullable string).
 
-   **Deterministic replay fixtures.** For regression evaluation, record redacted, sorted-key JSONL fixtures with `node scripts/record_replay_fixture.mjs` (`schema: "fable-replay-fixture.v1"` with `payload_sha256` and turn provenance metadata). Pass `--clean-room` to strip `<think>...</think>` blocks before hashing and serialization.
-
 Standing rules: judging changes nothing (read and run only; fixes happen only if the user asks afterward). If the work touched nothing runnable, say plainly what a judge can and cannot check here. This is a gate, not a second implementation: minutes, not hours; if verification needs an environment you lack, hand that back rather than guessing.
 
 ## suite mode: judge a skill or a model
