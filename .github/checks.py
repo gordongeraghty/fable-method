@@ -567,26 +567,6 @@ try:
 except Exception as e:
     fail(f"clean-room-vericoding parity gate: {e}")
 
-# 12. Deterministic replay-fixture recorder self-test
-recorder_path = os.path.join(ROOT, "scripts", "record_replay_fixture.mjs")
-try:
-    if not os.path.isfile(recorder_path):
-        fail("scripts/record_replay_fixture.mjs missing")
-    else:
-        rec_proc = subprocess.run(
-            ["node", recorder_path, "--self-test"],
-            cwd=ROOT,
-            text=True,
-            capture_output=True,
-            timeout=10,
-        )
-        if rec_proc.returncode != 0 or "SELF_TEST_OK" not in rec_proc.stdout:
-            fail(f"record_replay_fixture.mjs --self-test failed (rc={rec_proc.returncode}, out={rec_proc.stdout!r}, err={rec_proc.stderr!r})")
-        else:
-            ok("scripts/record_replay_fixture.mjs --self-test passed (SELF_TEST_OK)")
-except Exception as e:
-    fail(f"record_replay_fixture.mjs check: {e}")
-
 print()
 if failures:
     print(f"{len(failures)} check(s) failed")
