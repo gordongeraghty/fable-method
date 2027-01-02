@@ -2,8 +2,8 @@
   "schema": "skill-parity-manifest.v1",
   "skill": "clean-room-vericoding",
   "files": {
-    "SKILL.md": "b38566bf72f46276ad5bf41b366dd1f27d9d505fa5261ab72c7a097e23435f24",
-    "references/three-surface-and-claimcheck-protocol.md": "88a4a95b97d42ec6a79ff6e6c4503d8ff98fd913bc8b094d6b87ef42930d9214",
-    "scripts/verify_clean_room_gate.py": "a30c34781011b9fe51028db8f9e3b3f4843445d9f37bd4b17ab01056c0b47190"
+    "SKILL.md": "0861e1a0e16642d3ed5e1f30224f69047c1b20e50eec4d792855358bb4a5355f",
+    "references/three-surface-and-claimcheck-protocol.md": "365c87973f23141085e39e3982bcfb018fa0bdee718c18242d2397fde8c97393",
+    "scripts/verify_clean_room_gate.py": "bc691456243f3ffb0d3ccc279abb2111352dde7d52f3087925233dbe8cc1eb74"
   }
 }

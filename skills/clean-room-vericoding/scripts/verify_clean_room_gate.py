@@ -6,8 +6,6 @@ switches, silent broad exception handlers, heavy `pragma: no mutate` use, empty 
 clauses, posts that do not name an output, and some always-true or always-false clauses.
 Exit 0 does not prove that a contract is meaningful.
 """
-from __future__ import annotations
-
 import argparse
 import ast
 import contextlib
@@ -21,11 +19,24 @@ import tokenize
 MAX_NO_MUTATE_RATIO = 0.10
 MAX_FUNCTIONS_PER_VERIFIED_MODULE = 8
 # Section headers and comment directives as CrossHair reads them.
-HEADER = re.compile(r"^(\s*):?(post|pre|raises|inv)(?:\[([\w\s,.]*)\])?::?\s*(.*?)\s*$")
+HEADER = re.compile(r"^(\s*):?(post|pre)(?:\[([\w\s,.]*)\])?::?\s*(.*?)\s*$")
+QUOTED = re.compile(r"""(?s)[A-Za-z]*('''|\"\"\"|'|")(.*)\1$""")
 DIRECTIVE = re.compile(r"^#\s*crosshair\s*:(.*)$")
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 BLOCKS = (ast.If, ast.Try, getattr(ast, "TryStar", ast.Try))
 REFLEXIVE_OPS = (ast.Eq, ast.Is, ast.LtE, ast.GtE)
+
+
+def docstring_as_typed(fn, lines):
+    """The docstring as it stands in the source, so a typed backslash-n stays two characters, as in CrossHair."""
+    node = fn.body[0].value if isinstance(fn.body[0], ast.Expr) else None
+    if not isinstance(node, ast.Constant) or not isinstance(node.value, str):
+        return ""
+    typed = lines[node.lineno - 1 : node.end_lineno]
+    typed[-1] = typed[-1].encode()[: node.end_col_offset].decode()
+    typed[0] = typed[0].encode()[node.col_offset :].decode()
+    match = QUOTED.match("\n".join(typed))
+    return match[2] if match else node.value
 
 
 def parse_contracts(docstring):
@@ -43,7 +54,7 @@ def parse_contracts(docstring):
                 continue
             indent = None
         match = HEADER.match(line)
-        if not match or match[2] not in ("pre", "post"):
+        if not match:
             continue
         lead, section, bracketed, inline = match.groups()
         if bracketed is not None:
@@ -92,16 +103,13 @@ def names_read(expr):
 
 def binds_output(expr, mutable):
     read = names_read(expr)
-    if read & ({"__return__", "_"} | mutable):
+    if read & ({"__return__", "_", "self"} | mutable):
         return True
-    for node in ast.walk(expr):
-        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
-            if node.value.id == "self" and "self" in read:
-                return True
-            # `__old__.x` counts only when the clause also reads x as it is now.
-            if node.value.id == "__old__" and node.attr in read:
-                return True
-    return False
+    # `__old__.x` counts only when the clause also reads x as it is now.
+    return any(
+        isinstance(node, ast.Attribute) and ast.unparse(node.value) == "__old__" and node.attr in read
+        for node in ast.walk(expr)
+    )
 
 
 def checked_functions(body, prefix=""):
@@ -118,9 +126,9 @@ def checked_functions(body, prefix=""):
                 yield from checked_functions(block, prefix)
 
 
-def check_function(fn, strict_public):
+def check_function(fn, lines, strict_public):
     """Return (findings, whether the docstring has a pre: or post: header)."""
-    sections, problems, mutable = parse_contracts(ast.get_docstring(fn, clean=False) or "")
+    sections, problems, mutable = parse_contracts(docstring_as_typed(fn, lines))
     findings = [("bad-header", problem) for problem in problems]
     every_arg = [*fn.args.posonlyargs, *fn.args.args, *fn.args.kwonlyargs, fn.args.vararg, fn.args.kwarg]
     params = {a.arg for a in every_arg if a and a.arg not in ("self", "cls")}
@@ -145,10 +153,10 @@ def check_function(fn, strict_public):
             else:
                 read = names_read(expr)
                 if read and read <= params | {"__old__"}:
-                    findings.append(("input-only", f"`post: {text}` only reads inputs."))
+                    findings.append(("input-only", f"`post: {text}` names only parameters; if the function changes one, write `post[name]:`."))
     if posts and not bound:
         findings.append(
-            ("unbound", "no `post:` names `__return__`, `_`, `self.<attr>`, a `post[...]` name or a changed input.")
+            ("unbound", "no `post:` names `__return__`, `_`, `self`, a `post[...]` name or a changed input.")
         )
     has_post = any(section == "post" for section, _ in sections)
     if not has_post and (sections or strict_public) and fn.name != "__init__":
@@ -173,7 +181,7 @@ def is_exit_zero(node):
     return (
         isinstance(node, ast.Call)
         and ast.unparse(node.func) == "os._exit"
-        and [ast.unparse(arg) for arg in node.args] == ["0"]
+        and [ast.unparse(arg) for arg in [*node.args, *(k.value for k in node.keywords)]] == ["0"]
     )
 
 
@@ -190,7 +198,8 @@ def audit_source(path, source, strict_public=False):
         directive = DIRECTIVE.match(token.string)
         if directive and "off" in directive[1].split():
             findings.append(("bypass", f"{path}:{token.start[0]}: `crosshair: off` switches checking off."))
-    code_lines = sum(1 for line in source.splitlines() if line.strip() and not line.strip().startswith("#"))
+    lines = source.split("\n")
+    code_lines = sum(1 for line in lines if line.strip() and not line.strip().startswith("#"))
     if pragmas >= 2 and pragmas > MAX_NO_MUTATE_RATIO * code_lines:
         findings.append(("pragma-ratio", f"{path}: `pragma: no mutate` on {pragmas} of {code_lines} lines (> 10%)."))
 
@@ -204,7 +213,7 @@ def audit_source(path, source, strict_public=False):
     for name, fn in checked_functions(tree.body):
         if fn.name != "__init__":
             public.add(name)
-        found, has_contract = check_function(fn, strict_public)
+        found, has_contract = check_function(fn, lines, strict_public)
         contracted += has_contract
         findings.extend((kind, f"{path}:{fn.lineno} ({name}): {message}") for kind, message in found)
     if strict_public and len(public) > MAX_FUNCTIONS_PER_VERIFIED_MODULE:
@@ -254,6 +263,13 @@ def _self_test():
         ("post[name]", _fn("post[items]: items[-1] == x"), set()),
         ("empty and dotted brackets", _fn("post[]: __return__ == x") + _fn("post[self.a]: self.a == x"), set()),
         ("self attribute", _fn("post: self.total == x", head="def f(self, x):"), set()),
+        ("self by index, length and membership", _fn("post: self[x] == x", "post: x in self", head="def f(self, x):"), set()),
+        ("typed backslash", _fn(r'post: "\n" not in __return__', r'post: __return__ != "\""'), set()),
+        ("one-line docstring", 'def f(x="é"): "post: __return__ == x"\n', set()),
+        ("comment after header", _fn("post:  # why", "    __return__ == x"), set()),
+        ("a NaN test is not always true", _fn("post: __return__ != __return__"), set()),
+        ("pragmas in strings", 'A = "# pragma: no mutate"\n' * 3, set()),
+        ("function limit needs strict", many, set()),
         ("leading and double colon", _fn(":post:: __return__ == x"), set()),
         ("capitalised header is not read", _fn("Post: True"), set()),
         ("prose after inline clause", _fn(good, "    Some prose.", "Args:", "    x: a value", "raises: KeyError"), set()),
@@ -274,6 +290,7 @@ def _self_test():
         ("or True", _fn("post: __return__ == x or True"), true),
         ("nested or True", _fn("post: __return__ == x or (x > 0 or True)"), true),
         ("reflexive chain", _fn("post: __return__ == __return__ == __return__"), true),
+        ("reflexive <=", _fn("post: __return__ <= __return__"), true),
         ("reflexive is", _fn("post: __return__ is __return__"), true),
         ("pre False", _fn("pre: False", good), {"vacuous-pre"}),
         ("pre False and", _fn("pre: False and x > 0", good), {"vacuous-pre"}),
@@ -295,6 +312,7 @@ def _self_test():
         ("method in a nested class", _in("class A:", _in("class B:", bad)), true),
         ("function inside if/else", "if 1:\n    pass\nelse:\n" + _in("    pass", bad), true),
         ("function inside except", _in("try:\n    import os\nexcept ImportError:", bad), true),
+        ("function inside finally", _in("try:\n    pass\nfinally:", bad), true),
         ("__init__ contract", _in("class A:", _fn("post: True", head="def __init__(self):")), true),
         ("__call__ contract", _in("class A:", _fn("post: True", head="def __call__(self):")), true),
         ("bare except pass", _handler("except:", "pass"), {"silent-except"}),
@@ -302,6 +320,8 @@ def _self_test():
         ("except tuple string", _handler("except (ValueError, BaseException):", '"ignored"'), {"silent-except"}),
         ("crosshair off", "# crosshair: off\n", {"bypass"}),
         ("os._exit(0)", "import os\nos._exit(0)\n", {"bypass"}),
+        ("os._exit(status=0)", "import os\nos._exit(status=0)\n", {"bypass"}),
+        ("two pragmas at 20%", "a = 1  # pragma: no mutate\n" * 2 + "b = 2\n" * 8, {"pragma-ratio"}),
         ("two pragmas over 10%", "a = 1  # pragma: no mutate\n" * 2, {"pragma-ratio"}),
         ("strict needs a post", "def f(x):\n    return x\n", {"missing-post"}, True),
         ("strict ignores __init__", _in("class A:", init + eight), set(), True),
@@ -377,7 +397,7 @@ def main(argv):
         for _, message in findings:
             blocked = True
             print(f"[VERICODING_BLOCKED] {message}", file=sys.stderr)
-    note = "" if contracted else "; no PEP 316 contracts found"
+    note = "" if contracted else "; no PEP 316 contracts found in the functions it checks"
     print(f"checked {checked} file(s), {contracted} function(s) with contracts{note}")
     return int(blocked)
 
