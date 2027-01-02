@@ -38,7 +38,9 @@ Every rule exists because a test failed without it. The whole `eval/` directory
 is the receipts, wins and failures both.
 
 This fork also ships `agentopt-governance`, a set of rules for writing skills,
-tuning evaluators, promoting playbooks and sharing hooks across repositories.
+tuning evaluators, promoting playbooks and sharing hooks across repositories,
+and `clean-room-vericoding`, guidance on checking specifications with separate
+critics plus a small smoke check for Python docstring contracts.
 
 ## The flow, end to end
 
