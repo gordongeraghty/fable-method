@@ -37,7 +37,7 @@ id: ts/no-assertion-free-test
 language: TypeScript
 severity: error
 message: "Surface B failure: test block contains no concrete expect(), assert(), or fc.assert() call."
-files: ["**/*.test.ts", "**/*.spec.ts", "**/*.test.tsx", "**/*.test.mjs"]
+files: ["**/*.test.ts", "**/*.spec.ts"]
 rule:
   kind: call_expression
   all:
@@ -50,10 +50,12 @@ rule:
           any:
             - pattern: expect($$$)
             - pattern: assert($$$)
+            - pattern: assert.$METHOD($$$)
             - pattern: assert.strictEqual($$$)
             - pattern: assert.deepStrictEqual($$$)
             - pattern: fc.assert($$$)
 ---
+# An example to adapt: extend the matcher lists to the assertions your tests use.
 id: ts/no-tobedefined-only-test
 language: TypeScript
 severity: error
@@ -86,8 +88,8 @@ rule:
 | Toolchain | Mandatory Read-Only CI Audit Command | Extra Loophole Check |
 | :--- | :--- | :--- |
 | **Lean 4** | `#print axioms <target>` allowlisting only `Classical.choice`, `propext`, `Quot.sound` + `lake check --paranoid` | AST-ban `debug.skipKernelTC`, `sorry`, `admit`, `native_decide` |
-| **Dafny** | `dafny audit --report-file:audit.md` | Explicitly ban `expect` (missed by `dafny audit`) and `decreases *` |
+| **Dafny** | `dafny audit --report-file:audit.md --compare-report <files>` against a committed report (`dafny audit` alone exits `0` even with findings) | Explicitly ban `expect` (missed by `dafny audit`) and `decreases *` |
 | **Verus (Rust)** | `cargo verus verify --locked -- --no-cheating` | Diff-ban `#[verifier::external_body]`, `axiom fn`, `assume(` |
 | **Kani (Rust)** | `cargo kani` with unwinding assertions left enabled | Diff-ban `kani::assume` tightening and unverified `#[kani::stub]` |
-| **TypeScript / Node** | `tsc --noEmit` + `ast-grep scan` + `npx @mizchi/mutator --since HEAD --fail-on-survived` | Block `.skip`, `.only`, deleted tests, or widened fallback thresholds |
-| **Python** | `python3 -I verify_clean_room_gate.py` + `pytest` (`Hypothesis`) + `crosshair check --report_all` | Treat CrossHair `UNKNOWN` / `INCONCLUSIVE` as non-proof; run `mutmut` in Linux/WSL CI |
+| **TypeScript / Node** | `tsc --noEmit` + `ast-grep scan` + `npx @mizchi/mutator --since origin/<base branch> --fail-on-survived` with full git history (`--since HEAD` covers uncommitted changes only) | Block `.skip`, `.only`, deleted tests, or widened fallback thresholds |
+| **Python** | `python -I "<this skill's folder>/scripts/verify_clean_room_gate.py" <files>` + `pytest` (`Hypothesis`) + `crosshair check --report_all <path>` | The script is only a smoke check for PEP 316 docstrings in Python: exit `0` does not prove a contract is meaningful, and always-true contracts it does not recognise pass, so run Surface C. CrossHair exits `0` when a condition is unconfirmed, so read the `info` lines; `mutmut` 3.9 or later also runs on Windows, more slowly (one new process per mutant) |

@@ -567,6 +567,21 @@ try:
 except Exception as e:
     fail(f"clean-room-vericoding parity gate: {e}")
 
+# 12. The clean-room smoke check passes its own cases and refuses to run on nothing
+gate = os.path.join(ROOT, "skills", "clean-room-vericoding", "scripts", "verify_clean_room_gate.py")
+try:
+    run = [sys.executable, "-I", "-B", gate]
+    test = subprocess.run([*run, "--self-test"], capture_output=True, text=True, timeout=30)
+    empty = subprocess.run(run, capture_output=True, text=True, timeout=30)
+    if test.returncode != 0 or "SELF_TEST_OK" not in test.stdout:
+        fail(f"verify_clean_room_gate.py --self-test failed (rc={test.returncode}): {test.stdout}{test.stderr}")
+    elif empty.returncode != 2 or "no files given" not in empty.stderr:
+        fail(f"verify_clean_room_gate.py with no files should exit 2 with usage (rc={empty.returncode})")
+    else:
+        ok("verify_clean_room_gate.py self-test passes and no files exits 2")
+except Exception as e:
+    fail(f"verify_clean_room_gate.py: {e}")
+
 print()
 if failures:
     print(f"{len(failures)} check(s) failed")

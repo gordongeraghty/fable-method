@@ -86,7 +86,7 @@ Seven more charts (ask classification with tie-breaks, the bounded evidence loop
 
 **As a Claude Code plugin (recommended).** Inside any Claude Code session, add **one** of these two marketplaces. Both use the name `fable-method`, so the install command is the same.
 
-This fork, with all five skills, `agentopt-governance` and two hooks:
+This fork, with all five skills, `agentopt-governance`, `clean-room-vericoding` and two hooks:
 
 ```
 /plugin marketplace add gordongeraghty/fable-method
@@ -100,7 +100,7 @@ The original, with the first four skills only:
 /plugin install fable@fable-method
 ```
 
-The skills arrive namespaced (`/fable:fable-method`, `/fable:fable-loop`, `/fable:fable-judge`, `/fable:fable-domain`, and from this fork `/fable:fable-orchestrate`), versioned, and updatable via `/plugin marketplace update`. The fork's `agentopt-governance` skill holds rules for writing skills, tuning evaluators and sharing hooks across repositories.
+The skills arrive namespaced (`/fable:fable-method`, `/fable:fable-loop`, `/fable:fable-judge`, `/fable:fable-domain`, and from this fork `/fable:fable-orchestrate`), versioned, and updatable via `/plugin marketplace update`. The fork's `agentopt-governance` skill holds rules for writing skills, tuning evaluators and sharing hooks across repositories. Its `clean-room-vericoding` skill holds guidance on checking specifications and code with separate critics, plus a small smoke check for Python docstring contracts.
 
 **This fork's hooks can block work.** Know what they do before you install it:
 
@@ -119,7 +119,7 @@ git clone https://github.com/gordongeraghty/fable-method && bash fable-method/in
 
 Windows PowerShell: `git clone https://github.com/gordongeraghty/fable-method; powershell -ExecutionPolicy Bypass -File .\fable-method\install.ps1 -Target claude`
 
-Both scripts copy all six skills: `fable-method`, `fable-loop`, `fable-judge`, `fable-domain`, `fable-orchestrate` and `agentopt-governance`. They install no hooks.
+Both scripts copy all seven skills: `fable-method`, `fable-loop`, `fable-judge`, `fable-domain`, `fable-orchestrate`, `agentopt-governance` and `clean-room-vericoding`. They install no hooks.
 
 **As Codex skills:**
 
@@ -129,7 +129,7 @@ git clone https://github.com/gordongeraghty/fable-method && bash fable-method/in
 
 Windows PowerShell: `git clone https://github.com/gordongeraghty/fable-method; powershell -ExecutionPolicy Bypass -File .\fable-method\install.ps1 -Target codex`
 
-All six skills are installed into `$CODEX_HOME/skills`, or `~/.codex/skills` when `CODEX_HOME` is unset. They are available to Codex in a new turn.
+All seven skills are installed into `$CODEX_HOME/skills`, or `~/.codex/skills` when `CODEX_HOME` is unset. They are available to Codex in a new turn.
 
 Both installers accept a custom destination for isolated or project-specific installs: `--dest PATH` in Bash or `-Destination PATH` in PowerShell.
 
@@ -218,6 +218,7 @@ skills/
   fable-domain/             generates new domain adapter bundles (adapter + trap + smoke eval)
   fable-orchestrate/        the fleet layer: dispatch contracts, tier routing, controller backstop
   agentopt-governance/      rules for writing skills, tuning evaluators, and sharing hooks across repos
+  clean-room-vericoding/    specification and critic-isolation guidance, plus a smoke check for Python contracts
   */agents/openai.yaml      optional Codex display metadata for each skill
 hooks/                      the PreToolUse guard, the Stop hygiene gate, and their Claude Code manifest
 hooks.json                  the same two hooks for Antigravity, as named hooks

@@ -12,7 +12,7 @@ Treat every coding agent as an untrusted producer validated by small, determinis
 
 - Writing or auditing formal contracts (PEP 316 `pre:`/`post:`, `icontract`, CrossHair, Z3, Dafny, Verus, Kani, Quint, or Lean 4) and property-based tests (`fast-check`, `Hypothesis`)
 
-- Running stateless clean-room reviews (`egm-*` Goldfish critics or cross-LLM `fusion_critique` passes) where reward-hacking shortcuts or vacuous specs could slip past exit-code-zero checks
+- Running stateless clean-room reviews (a fresh critic with no earlier context, or cross-LLM `fusion_critique` passes) where reward-hacking shortcuts or vacuous specs could slip past exit-code-zero checks
 
 - Future-proofing brownfield modules via Functional Core / Imperative Shell extraction and JSON Reference Oracles
 
@@ -24,7 +24,7 @@ Match verification depth to churn rate and failure cost before writing specs:
 
 - **Skip formal contracts on high-churn UI and CRUD:** Keep standard typechecks and component tests on fast-changing presentation layers where bugs are immediately visible and cheap to fix.
 
-- **Rung 1-2 Default (`< 5s` pre-commit):** Enforce AST anti-vacuity (`ast-grep` with `stopBy: end`), property-based testing (`fast-check` or `Hypothesis`), diff-scoped mutation ratchets (`@mizchi/mutator --since HEAD`), and `N >= 6` noise-floor replay harnesses for performance diffs.
+- **Rung 1-2 Default (`< 5s` pre-commit):** Enforce AST anti-vacuity (`ast-grep` with `stopBy: end`), property-based testing (`fast-check` or `Hypothesis`), diff-scoped mutation ratchets (`@mizchi/mutator --since HEAD`, which covers uncommitted changes only), and `N >= 6` noise-floor replay harnesses for performance diffs.
 
 - **Rung 3-4 High-Value Cores (`< 10s` pre-commit / `< 60s` CI):** Extract a pure Functional Core (`<= 8` functions per file so helper dependency chains stay below depth 4). Verify bounded state and integer guards with Z3, CrossHair, Quint (`Quint Connect`), or Kani, and validate continuous math or production parity against a compact JSON Reference Oracle via Differential Random Testing (the AWS Cedar pattern).
 
@@ -34,7 +34,7 @@ Match verification depth to churn rate and failure cost before writing specs:
 
 Never let the same agent turn edit both the specification and the implementation:
 
-1. Draft or update the contract header, invariant predicate, or `spec_lock.json` in a dedicated spec step and surface any ambiguous edge cases as plain-English decision cards for human sign-off.
+1. Draft or update the contract header, invariant predicate, or `spec_lock.json` in a dedicated spec step and surface any ambiguous edge cases as plain-English decision cards for human sign-off. A guard hook may refuse edits to a locked spec file, so a person must unlock it for the spec step and lock it again before implementation.
 
 2. Seal the specification file (`chmod 0444` during test/mutation runs and record its SHA-256 hash against `git HEAD`).
 
@@ -42,13 +42,13 @@ Never let the same agent turn edit both the specification and the implementation
 
 ### 3. Clear All Three Verification Surfaces Deterministically
 
-Run `python3 scripts/verify_clean_room_gate.py` (bundled in this skill) alongside repo test runners so every change clears Surfaces A, B, and C:
+Clear Surfaces A, B, and C alongside repo test runners. The bundled script is a smoke check for PEP 316 docstrings in Python, run as `python -I "<this skill's folder>/scripts/verify_clean_room_gate.py" path/to/file.py`. It covers only a few fixed mistakes in Surfaces A and B: exit 0 does not prove that a contract is meaningful, and always-true contracts it does not recognise will pass. Surface C is the test for that. It skips private and nested functions and prints how many functions had contracts.
 
-- **Surface A (Verifier Acceptance, Zero Escape Hatches):** Static typecheckers, AST rules, and provers exit `0` with zero bypass tokens (`sorry`, `admit`, `native_decide`, `debug.skipKernelTC`, `assume(false)`, `{:verify false}`, `{:axiom}`, `expect` in Dafny, `#[verifier::external_body]`, `@ts-ignore`, empty `catch {}`, or `pragma: no mutate` density above `10%`).
+- **Surface A (Verifier Acceptance, Zero Escape Hatches):** Static typecheckers, AST rules, and provers exit `0` with zero bypass tokens. Each is checked by its own tool: the Lean axiom audit and a source ban for `sorry`, `admit`, `native_decide` and `debug.skipKernelTC`; `dafny audit` for `{:verify false}` and `{:axiom}`, and a source ban for `expect`, which it does not report; a diff ban for `assume(false)` and `#[verifier::external_body]`; `ast-grep` or a linter for `@ts-ignore` and empty `catch {}`. The bundled script checks only the two Python tokens, a `# crosshair: off` comment and a call to `os._exit(0)`; it also blocks a bare or broad `except` that does nothing, and two or more `pragma: no mutate` comments above `10%` of code lines.
 
-- **Surface B (Syntactic Output Binding, `< 10ms` AST Walk):** Every contracted public function must bind its return value (`__return__`, `result`) or mutated state (`self.<attr>`) in at least one postcondition. Reject `post: True`, reflexive `post: x == x`, input-only postconditions, and antecedent-failure `pre: False`.
+- **Surface B (Syntactic Output Binding, `< 10ms` AST Walk):** Every contracted public function must bind its return value or mutated state in at least one postcondition. PEP 316 uses `__return__` or `_` for the return value (and `self.<attr>`, a `post[name]` entry or `__old__` for state); `icontract` uses `result` and is not read by the script. Reject `post: True`, reflexive `post: x == x`, input-only postconditions, and antecedent-failure `pre: False`.
 
-- **Surface C (Semantic Discrimination & Mutation Survival):** Plant or run at least one consequential code mutant per postcondition clause (`@mizchi/mutator --since HEAD --fail-on-survived`, `cosmic-ray` on Windows Python, `mutmut` on Linux/WSL, or `pdd-prove`). Probe trivial witnesses (empty list `[]`, `0`, constant error return): if a constant or refusal stub passes the contract, treat the postcondition as vacuous (typically a one-way `==>` where bi-implication `<==>` is required).
+- **Surface C (Semantic Discrimination & Mutation Survival):** Plant or run at least one consequential code mutant per postcondition clause (`@mizchi/mutator --since HEAD --fail-on-survived`, `cosmic-ray` on Windows Python, or `mutmut`, which from 3.9 also runs on Windows, more slowly, with one new process per mutant). Probe trivial witnesses (empty list `[]`, `0`, constant error return): if a constant or refusal stub passes the contract, treat the postcondition as vacuous (typically a one-way `==>` where bi-implication `<==>` is required).
 
 ### 4. Execute Two-Call Blind `ClaimCheck` & Contagion-Free Critique
 
@@ -68,12 +68,12 @@ On single-GPU workstations (such as 12 GB VRAM + 32 GB RAM running `llama-server
 
 ## Gotchas
 
-- **Compiler exit 0 is not proof:** Lean `lake build` exits `0` on `sorry` warnings, Dafny `dafny audit` misses `expect` statements (assumed true at proof time, halting at runtime), and CrossHair hides `UNKNOWN` path timeouts unless `--report_all` is checked. Always run explicit audit gates (`#print axioms`, `verus --no-cheating`, `verify_clean_room_gate.py`).
+- **Compiler exit 0 is not proof:** Lean `lake build` exits `0` on `sorry` warnings, Dafny `dafny audit` misses `expect` statements (assumed true at proof time, halting at runtime), and CrossHair hides `UNKNOWN` path timeouts unless `--report_all` is checked. Always run explicit audit gates (`#print axioms`, `verus --no-cheating`). The bundled smoke check for PEP 316 docstrings (`python -I "<this skill's folder>/scripts/verify_clean_room_gate.py" path/to/file.py`) is no such proof: exit 0 does not show that a contract is meaningful, so run Surface C.
 
 - **One-way implication trap:** Writing `status == 200 ==> valid_token` is 100% satisfied by a handler that returns `403` for everyone. Require bi-implication (`iff`) or explicit liveness/positive-witness tests so safety cannot be bought by refusal.
 
-- **Windows 11 Python mutation tooling:** `mutmut` relies on POSIX `fork` and requires WSL or Linux CI; on native Windows 11 shells, use `verify_clean_room_gate.py` AST checks + `Hypothesis` + `CrossHair` locally and run `mutmut` in WSL/CI (or `cosmic-ray` natively).
+- **Windows 11 Python mutation tooling:** `mutmut` 3.9 or later runs on native Windows, more slowly, because Windows has no `fork` and it starts a new Python process for every mutant; WSL, Linux CI or `cosmic-ray` are the other options.
 
 - **Floating-point SMT tail timeouts:** Avoid raw IEEE-754 `QF_FP` Z3 proofs in synchronous pre-commit hooks due to bit-blasting tail latency; isolate integer/state guards for Z3 and verify floating-point kernels against Reference Oracles + property fuzzing.
 
-See `references/three-surface-and-claimcheck-protocol.md` for JSON Proof Receipt schemas, cross-LLM prompt templates, and `ast-grep` rules.
+See `references/three-surface-and-claimcheck-protocol.md` for cross-LLM prompt templates, `ast-grep` rules, and toolchain audit commands.
